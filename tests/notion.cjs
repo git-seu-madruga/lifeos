@@ -110,6 +110,35 @@ global.fetch=async(url,options={})=>{
  assert.throws(()=>auth.checkOrigin(new Request('https://lifeos.test/api',{headers:{origin:'https://evil.test'}})),error=>error.status===403);
  const cookie=auth.sessionCookie({id:'google:test-primary',email:'primary.example@gmail.com',name:'Principal'}).split(';')[0];
  const logged=new Request('https://lifeos.test/api/notion',{headers:{cookie}});auth.authorize(logged);
+ {
+  const {GET,PUT}=require(path.join(temp,'app/api/notion/preferences/[preference]/route'));
+  const address='https://lifeos.test/api/notion/preferences';
+  const otherCookie=auth.sessionCookie({id:'google:test-secondary',email:'secondary.example@gmail.com',name:'Secundária'}).split(';')[0];
+  const options=preference=>({params:Promise.resolve({preference})});
+  const save=(preference,value,{origin='https://lifeos.test',initialize=false,session=cookie}={})=>PUT(
+   new Request(address+'/'+preference,{method:'PUT',headers:{cookie:session,origin},body:JSON.stringify({value,initialize})}),options(preference));
+  const read=async (preference,session=cookie)=>(await GET(new Request(address+'/'+preference,{headers:{cookie:session}}),options(preference))).json();
+  assert.equal((await GET(new Request(address+'/habit-order'),options('habit-order'))).status,401);
+  assert.equal((await save('habit-order',['habit-one'],{origin:'https://elsewhere.test'})).status,403);
+  assert.equal((await save('habit-order',['habit-one','habit-one'])).status,422);
+  assert.equal((await save('habit-order',['habit-one','habit-two'])).status,200);
+  assert.equal((await save('habit-order',['habit-two','habit-one'])).status,200);
+  assert.deepEqual(await read('habit-order'),{value:['habit-two','habit-one']});
+  assert.deepEqual(await read('habit-order',otherCookie),{value:null});
+  assert.equal((await save('hidden-tabs',['unknown'])).status,422);
+  assert.equal((await save('hidden-tabs',require(path.join(temp,'lib/nav')).NAV.map(tab=>tab.id))).status,422);
+  await save('tab-order',['diario','tarefas'],{initialize:true});
+  await save('tab-order',['tarefas','diario'],{initialize:true});
+  await save('hidden-tabs',['recados']);
+  await save('hidden-tabs',['diario'],{session:otherCookie});
+  assert.deepEqual(await read('tab-order'),{value:['diario','tarefas']});
+  assert.deepEqual(await read('tab-order',otherCookie),{value:null});
+  assert.deepEqual(await read('hidden-tabs'),{value:['recados']});
+  assert.deepEqual(await read('hidden-tabs',otherCookie),{value:['diario']});
+  await save('tab-order',['financas','diario']);
+  assert.deepEqual(await read('tab-order'),{value:['financas','diario']});
+  assert.deepEqual(await read('hidden-tabs'),{value:['recados']});
+ }
  assert.equal(auth.authenticated(new Request('https://lifeos.test/api',{headers:{cookie:cookie+'bad'}})),false);
  let {state}=await notionLib.readSnapshot();assert.deepEqual(state,{reference:[],referenceConfigured:false,someday:[],somedayConfigured:false,nutrition:[],nutritionConfigured:false,vehicles:[],vehiclesConfigured:false,wellness:[],cycle:[],wellnessConfigured:false,cycleConfigured:false,mediaSections:[],media:[],mediaConfigured:false,projects:[],tasks:[],inbox:[],diary:[],diaryConfigured:true,categories:[],transactions:[],financeConfigured:true,contacts:[],contactsConfigured:false,shopping:[],shoppingConfigured:false,habits:[],habitLogs:[],habitsConfigured:false});
  const base=state;
@@ -266,6 +295,7 @@ global.fetch=async(url,options={})=>{
  {
  process.env.NOTION_HABITS_DATABASE_ID='habits-test';process.env.NOTION_HABIT_LOGS_DATABASE_ID='habit-logs-test';({state}=await notionLib.readSnapshot());assert.equal(state.habitsConfigured,true);
  const {habitToday}=require(path.join(temp,'lib/habits'));const day=habitToday(),next=structuredClone(state);next.habits=[{id:'habit-one',name:'Leitura',context:'personal',color:'blue',icon:'book',start:day}];next.habitLogs=[{id:'habit-log-one',name:'Leitura',habit:'habit-one',date:day}];const writesBefore=calls.length;await synchronize(state,next);await synchronize(state,next);({state}=await notionLib.readSnapshot());assert.equal(state.habits.length,1);assert.equal(state.habitLogs.length,1);assert.equal(state.habitLogs[0].habit,state.habits[0].id);assert.equal(state.habits[0].color,'blue');
+ assert.equal(state.habits[0]._orderId,'habit-one','A ordem usa a identidade estável da criação');
  const remarked=structuredClone(state);remarked.habitLogs=[{...remarked.habitLogs[0],id:'rapid-remark',_notionId:undefined}];
  const remarkResult=await synchronize(state,remarked);assert.equal(remarkResult.bindings['rapid-remark'],state.habitLogs[0].id);
  ({state}=await notionLib.readSnapshot());assert.equal(state.habitLogs.length,1,'Rapid uncheck/recheck reuses the same daily completion');

@@ -119,9 +119,9 @@ Abas já liberadas podem ser usadas enquanto outras carregam. A sincronização 
 
 Datas aparecem como DD/MM/AAAA, meses como MM/AAAA. Campos de dia/mês completam o ano ao concluir. O dia padrão segue Brasília quando o formulário está no modo automático; datas escolhidas manualmente e formulários em preenchimento são preservados. As abas podem ser reordenadas; no mobile, a ordenação usa seleção da origem e do destino.
 
-Em um navegador sem ordem salva, o LifeOS abre em **Tarefas**. A ordem padrão é Tarefas, Projetos, Diário, Finanças, Aniversários, Compras, Bem-estar, Entretenimento, Veículos, Acompanhamento, Algum dia, Referência Geral e Recados.
+Em uma conta sem ordem salva, o LifeOS abre em **Tarefas**. A ordem padrão é Tarefas, Projetos, Diário, Finanças, Aniversários, Compras, Bem-estar, Entretenimento, Veículos, Acompanhamento, Algum dia, Referência Geral e Recados.
 
-Em **Menu da conta → Abas visíveis**, marque as seções que deseja ver na barra de navegação. Cada conta tem sua própria preferência no navegador e mantém pelo menos uma aba visível. Reexibir uma aba recupera sua posição na ordem configurada.
+Em **Menu da conta → Abas visíveis**, marque as seções que deseja ver na barra de navegação. A ordem e a visibilidade são salvas por conta e carregadas ao abrir o aplicativo, voltar a ele ou atualizar os dados. Se ainda não houver uma preferência na conta, o aplicativo aproveita a configuração do navegador. Pelo menos uma aba fica visível. Reexibir uma aba recupera sua posição na ordem configurada.
 
 As buscas locais ignoram maiúsculas, minúsculas e acentos. Em **Projetos**, a busca filtra o nome dos projetos na guia e no contexto atuais. Em **Tarefas**, a busca verifica o título da tarefa e o nome do projeto vinculado.
 
@@ -185,6 +185,8 @@ A escala esquerda da pressão usa apenas as sistólicas e diastólicas exibidas:
 O rodapé do gráfico de pressão mostra as médias de sistólica, diastólica e BPM dos dias efetivamente exibidos no formato `Média: 129/68 mmHg, 57 bpm`, arredondado para inteiros como os valores do gráfico. O modo padrão considera os últimos 12 dias com medições; Histórico considera todo o período mostrado. Cada dia tem o mesmo peso, usando os valores das médias diárias plotadas. Ocultar BPM também oculta sua média.
 
 Bem-estar começa com Hábitos, seguido de Pressão e BPM e Peso e gordura. Hábitos têm ilustração, cor, marcação de hoje e resumos mensal/anual. Correções de outros dias e exclusões pedem confirmação; encerrar um hábito preserva seu histórico.
+
+Arraste os cards de Hábitos pela alça para reordená-los. Os resumos mensal e anual seguem a ordem dos cards. A ordem é salva na conta e carregada ao abrir Bem-estar, voltar ao aplicativo ou atualizar os dados.
 
 No card de pressão, **Distribuição** conta cada medição individual em faixas de 5 mmHg para sistólica e diastólica e de 5 bpm para frequência cardíaca. Os números do eixo marcam os limites entre as faixas. Por exemplo, 125 mmHg entra na barra entre 125 e 130 mmHg. Selecione uma barra para ver a faixa completa e a contagem. O dourado identifica a faixa que contém a média dos últimos 12 dias com medições, calculada a partir das médias diárias, mesmo no histórico completo. Use a chave **Médias / Distribuição** para alternar entre o gráfico diário e o histograma. As duas visualizações usam os últimos 12 dias com medições ou todo o período com **Histórico**, e permitem ocultar BPM.
 

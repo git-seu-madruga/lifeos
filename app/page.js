@@ -25,9 +25,10 @@ import {hasFollowupNotice} from '../lib/followups';
 import { patchTask } from "../lib/tasks";
 
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { NAV, INBOX_TARGETS, normalizeHiddenTabs } from "../lib/nav";
 import { useNotionState } from "../lib/useNotionState";
+import useAccountPreference from "../lib/useAccountPreference";
 import { InstallApp } from "../components/PwaProvider";
 import Brand from '../components/Brand';
 import {useRecadoNotification} from '../lib/useRecadoNotification';
@@ -59,32 +60,63 @@ const CONTEXTS = [
 
 const uid = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
+const defaultTabOrder = NAV.map(tab=>tab.id);
+function previousTabOrder() {
+  try {
+    const saved=JSON.parse(localStorage.getItem('lifeos-tab-order'));
+    if(Array.isArray(saved)) return normalizeTabOrder(saved.map(id=>id==='habitos'?'bemestar':id),defaultTabOrder);
+  } catch {}
+  return null;
+}
+function previousHiddenTabs(userId) {
+  try {
+    const saved=JSON.parse(localStorage.getItem(`lifeos-hidden-tabs:${userId}`));
+    if(Array.isArray(saved)) return normalizeHiddenTabs(saved,defaultTabOrder);
+  } catch {}
+  return null;
+}
+
 export default function Home() {
   const [pageActionsHost,setPageActionsHost]=useState(null);
   const [context, setContext] = useState("all");
   const [tabId, setTabIdState] = useState(NAV[0].id);
   function setTabId(id){if(id!==tabId&&!confirmLeaveEditors())return false;setTabIdState(id);return true;}
-  const [tabOrder,setTabOrder] = useState(NAV.map(tab=>tab.id));
-  const [tabVisibility,setTabVisibility] = useState(null);
-  const [orderReady,setOrderReady] = useState(false);
+  const [startupTabs,setStartupTabs]=useState(defaultTabOrder);
+  const remote=useNotionState({progressive:true,tabOrder:startupTabs});
+  const userId=remote.authenticated?remote.user?.id:null;
+  const orderPreference=useAccountPreference(userId,'tab-order',{enabled:!remote.qrLocked,migrate:previousTabOrder});
+  const visibilityPreference=useAccountPreference(userId,'hidden-tabs',{enabled:!remote.qrLocked,migrate:previousHiddenTabs});
+  const preferencesReady=orderPreference.ready&&visibilityPreference.ready;
+  const tabOrder=useMemo(()=>normalizeTabOrder(orderPreference.value,defaultTabOrder),[orderPreference.value]);
+  const hiddenTabs=useMemo(()=>normalizeHiddenTabs(visibilityPreference.value,tabOrder),[visibilityPreference.value,tabOrder]);
+  const orderedTabs=tabOrder.map(id=>NAV.find(tab=>tab.id===id));
+  const visibleTabOrder=useMemo(()=>tabOrder.filter(id=>!hiddenTabs.includes(id)),[tabOrder,hiddenTabs]);
+  const visibleTabs=orderedTabs.filter(tab=>visibleTabOrder.includes(tab.id));
+  const [initialTabUser,setInitialTabUser]=useState(null);
+  useEffect(()=>{setStartupTabs(tabOrder);},[tabOrder]);
+  useEffect(()=>{
+    if(!userId){
+      if(initialTabUser) setInitialTabUser(null);
+      return;
+    }
+    if(!preferencesReady||initialTabUser===userId)return;
+    setTabIdState(visibleTabOrder[0]);
+    setInitialTabUser(userId);
+  },[userId,preferencesReady,visibleTabOrder,initialTabUser]);
   const [dragged,setDragged] = useState(null);
   const draggedTab = useRef(null);
   const [reorderSource,setReorderSource]=useState(null);
   const [touchMode,setTouchMode]=useState(false),[touchReorder,setTouchReorder]=useState(false);
   useEffect(()=>{const query=window.matchMedia("(pointer: coarse)");const update=()=>setTouchMode(query.matches);update();query.addEventListener("change",update);return()=>query.removeEventListener("change",update);},[]);
-  useEffect(()=>{
-    let order=NAV.map(tab=>tab.id);
-    try { order=normalizeTabOrder((JSON.parse(localStorage.getItem('lifeos-tab-order'))||[]).map(id=>id==='habitos'?'bemestar':id),order); } catch {}
-    setTabOrder(order);
-    setTabId(order[0]);
-    setOrderReady(true);
-  },[]);
-  useEffect(()=>{if(orderReady)try{localStorage.setItem('lifeos-tab-order',JSON.stringify(tabOrder));}catch{}},[tabOrder,orderReady]);
-  function reorderTab(from,to){setTabOrder(order=>moveTab(order,from,to));}
+  function reorderTab(from,to,before=false){
+    if(!orderPreference.value||orderPreference.saving||!visibleTabOrder.includes(from)||!visibleTabOrder.includes(to))return;
+    const next=(before?moveTabBefore:moveTab)(tabOrder,from,to);
+    if(next!==tabOrder&&next.some((id,index)=>id!==tabOrder[index]))orderPreference.save(next);
+  }
   function pickTab(id){
     if(touchReorder){
       if(reorderSource){
-        setTabOrder(order=>moveTabBefore(order,reorderSource,id));
+        reorderTab(reorderSource,id,true);
         setReorderSource(null);
       }else setReorderSource(id);
       return;
@@ -93,35 +125,16 @@ export default function Home() {
   }
   function toggleTabOrder(){setTouchReorder(value=>!value);setReorderSource(null);setDragged(null);}
 
-  const orderedTabs=tabOrder.map(id=>NAV.find(tab=>tab.id===id));
   const [subs, setSubs] = useState({});
   const [backupOpen,setBackupOpen]=useState(false),[sessionsOpen,setSessionsOpen]=useState(false);
   useBackLayer(backupOpen,()=>setBackupOpen(false),10);
   const [selected, setSelected] = useState(null);
   const [areasOpen,setAreasOpen]=useState(false);
-  const remote = useNotionState({progressive:true,tabOrder});
-  const visibilityUserId=remote.authenticated&&remote.user?.id||null;
-  const visibilityReady=tabVisibility?.userId===visibilityUserId;
-  const visibilityKey=visibilityUserId&&`lifeos-hidden-tabs:${visibilityUserId}`;
-  const hiddenTabs=visibilityReady?tabVisibility.hidden:[];
-  const visibleTabs=orderedTabs.filter(tab=>!hiddenTabs.includes(tab.id));
-  const visibleTabOrder=visibleTabs.map(tab=>tab.id);
-  useEffect(()=>{
-    if(!visibilityUserId) {
-      if(tabVisibility) setTabVisibility(null);
-      return;
-    }
-    if(!orderReady||visibilityReady) return;
-    let hidden=[];
-    try { hidden=normalizeHiddenTabs(JSON.parse(localStorage.getItem(visibilityKey)),tabOrder); } catch {}
-    setTabVisibility({userId:visibilityUserId,hidden});
-    setTabIdState(tabOrder.find(id=>!hidden.includes(id)));
-  },[visibilityUserId,visibilityKey,orderReady,visibilityReady,tabOrder,tabVisibility]);
   function saveTabVisibility(hidden) {
-    setTabVisibility({userId:visibilityUserId,hidden});
-    try { localStorage.setItem(visibilityKey,JSON.stringify(hidden)); } catch {}
+    visibilityPreference.save(hidden);
   }
   function toggleTabVisibility(id) {
+    if(!visibilityPreference.value||visibilityPreference.saving)return;
     if(hiddenTabs.includes(id)) {
       saveTabVisibility(hiddenTabs.filter(hidden=>hidden!==id));
       return;
@@ -254,10 +267,10 @@ export default function Home() {
     }
   }
 
-  if(!orderReady || remote.authenticated === null) return <p className="empty">Carregando LifeOS…</p>;
+  if(remote.authenticated === null) return <p className="empty">Carregando LifeOS…</p>;
   if(!remote.authenticated) return <Login onQrLogin={remote.qrLoginComplete} onLogin={remote.login} configured={remote.configured} initialError={remote.error} />;
-  if(remote.qrLocked&&!ready)return <QrLock onUnlock={remote.unlockQr} onExit={remote.endQr}/>;
-  if(visibilityUserId&&!visibilityReady) return <p className="empty">Carregando LifeOS…</p>;
+  if(remote.qrLocked&&(!ready||(userId&&initialTabUser!==userId)))return <QrLock onUnlock={remote.unlockQr} onExit={remote.endQr}/>;
+  if(userId&&initialTabUser!==userId) return <p className="empty">Carregando LifeOS…</p>;
   if(!ready) return <main className="login-shell"><div className="login-card"><h1><Brand/></h1><p>{remote.loading ? "Conectando ao Notion…" : "Não foi possível carregar os bancos."}</p>{remote.error && <p className="date-error" role="alert">{remote.error}</p>}<button className="primary" onClick={remote.load} disabled={remote.loading}>Tentar novamente</button><button className="ghost" onClick={()=>remote.logout().catch(()=>{})}>Sair</button></div></main>;
 
 
@@ -298,7 +311,7 @@ export default function Home() {
             </svg>
           </button>
           <span className="refreshed" title={refreshedAt?.toLocaleString("pt-BR")}>{time && `Dados atualizados às ${time}`}</span>
-          {sessionsOpen&&<QrSessions onClose={()=>setSessionsOpen(false)}/>}<AccountMenu onLock={remote.lockQr} onSessions={()=>setSessionsOpen(true)} user={remote.user} onLogout={()=>{if(confirmLeaveEditors())remote.logout().catch(()=>{});}} onBackup={()=>setBackupOpen(true)} tabs={visibilityReady?orderedTabs:[]} hiddenTabs={hiddenTabs} onToggleTab={toggleTabVisibility}/>
+          {sessionsOpen&&<QrSessions onClose={()=>setSessionsOpen(false)}/>}<AccountMenu onLock={remote.lockQr} onSessions={()=>setSessionsOpen(true)} user={remote.user} onLogout={()=>{if(confirmLeaveEditors())remote.logout().catch(()=>{});}} onBackup={()=>setBackupOpen(true)} tabs={orderedTabs} hiddenTabs={hiddenTabs} tabVisibilityDisabled={!visibilityPreference.value||visibilityPreference.saving} onToggleTab={toggleTabVisibility}/>
         </div>
       </header>
       {remote.user?.temporary&&<p className="temporary-session-note">Sessão temporária · expira às {new Date(remote.user.expiresAt).toLocaleTimeString('pt-BR')} · rascunhos apenas na memória. Aguarde “Salvo no Notion” antes de sair.</p>}
@@ -309,7 +322,7 @@ export default function Home() {
             {t.sep && <span className="tab-sep" aria-hidden="true" />}
             <button
               className={"tab" + (t.id === tabId ? " on" : "") + (dragged === t.id ? " dragging" : "") + (touchReorder&&reorderSource===t.id?" reorder-selected":"")}
-              draggable={!touchMode&&!touchReorder}
+              draggable={!touchMode&&!touchReorder&&!!orderPreference.value&&!orderPreference.saving}
               data-tab-id={t.id} data-romantic={t.id==='recados'||undefined}
               aria-label={t.label+(['compras','financas','aniversarios','veiculos'].includes(t.id)?", compartilhado":"")+(t.id==='aniversarios'&&birthdayNotice?", há aniversários nos próximos 7 dias":"")+(t.id==='tarefas'&&followupNotice?", há follow-ups para hoje ou atrasados":"")+(t.id==='veiculos'&&vehicleNotice?", há manutenções próximas ou vencidas":"")}
               title={t.label+" · "+(touchMode?"Deslize para ver as abas · Use Ordenar abas para reorganizar":"Arraste para reordenar · Alt + seta também move")}
@@ -328,8 +341,10 @@ export default function Home() {
             </button>
           </span>
         ))}
-      </nav>{touchMode&&visibleTabOrder.length>1&&<button className={"icon-btn tab-order-toggle"+(touchReorder?" on":"")} aria-label={touchReorder?"Concluir ordem das abas":"Ordenar abas"} aria-pressed={touchReorder} title={touchReorder?"Concluir ordem das abas":"Ordenar abas"} onClick={toggleTabOrder}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{touchReorder?<path d="m4 12 5 5L20 6"/>:<><path d="M4 8h16M4 16h16m-3-11 3 3-3 3M7 13l-3 3 3 3"/></>}</svg></button>}</div>{touchReorder&&<p className="muted small" id="tab-order-help" role="status">{reorderSource?`Toque na aba antes da qual deseja colocar ${NAV.find(item=>item.id===reorderSource)?.label}. Toque novamente na selecionada para desmarcar.`:"Toque na aba que deseja mover e depois na aba antes da qual ela deve entrar."} Deslize a barra para ver as outras abas. Toque no ✓ para concluir.</p>}
+      </nav>{touchMode&&visibleTabOrder.length>1&&orderPreference.value&&<button className={"icon-btn tab-order-toggle"+(touchReorder?" on":"")} aria-label={touchReorder?"Concluir ordem das abas":"Ordenar abas"} aria-pressed={touchReorder} title={touchReorder?"Concluir ordem das abas":"Ordenar abas"} onClick={toggleTabOrder}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{touchReorder?<path d="m4 12 5 5L20 6"/>:<><path d="M4 8h16M4 16h16m-3-11 3 3-3 3M7 13l-3 3 3 3"/></>}</svg></button>}</div>{touchReorder&&<p className="muted small" id="tab-order-help" role="status">{reorderSource?`Toque na aba antes da qual deseja colocar ${NAV.find(item=>item.id===reorderSource)?.label}. Toque novamente na selecionada para desmarcar.`:"Toque na aba que deseja mover e depois na aba antes da qual ela deve entrar."} Deslize a barra para ver as outras abas. Toque no ✓ para concluir.</p>}
 
+      {(orderPreference.error||visibilityPreference.error)&&<p className="date-error" role="alert">{orderPreference.error||visibilityPreference.error}</p>}
+      {(orderPreference.saving||visibilityPreference.saving)&&<p className="muted small" role="status">Salvando preferências das abas…</p>}
       {backupOpen&&remote.user?.isLegacyOwner&&<BackupView onClose={()=>setBackupOpen(false)} beforeStart={remote.flush} onStatus={remote.setMaintenance} onFinished={()=>{remote.checkMaintenance();refresh();}}/>}
       {remote.maintenance&&!backupOpen&&<div className="backup-warning" role="status"><h2>Backup ou restauração em andamento</h2><p>As edições estão temporariamente bloqueadas para os dois usuários. Seus textos pendentes foram preservados.</p><p>O aplicativo verificará a liberação enquanto esta tela estiver visível.</p></div>}
       <main className="content" aria-label={tab.label} hidden={backupOpen||remote.maintenance}><PageActionsTarget.Provider value={pageActionsHost}>

@@ -20,4 +20,14 @@ try{
  assert.deepEqual(choices().map(n=>[n.props['aria-checked'],n.props.disabled]),[[true,true],[false,false]]);
  choices()[1].props.onClick();
  assert.deepEqual(choices().map(n=>[n.props['aria-checked'],n.props.disabled]),[[true,false],[true,false]]);
+ user={...user,isLegacyOwner:true};
+ const actions=all(settings(),n=>n.props?.role==='menuitem');
+ assert.deepEqual(actions.map(text),['Abas visíveis','Backup e restauração','Computadores autorizados','Dispositivos de captura','Sair']);
+ for(const item of actions){
+  assert.equal(item.props.className,text(item)==='Sair'?'account-action account-action-logout':'account-action');
+  const icon=React.Children.toArray(item.props.children)[0];
+  const svg=icon.type(icon.props);
+  assert.deepEqual([svg.type,svg.props.width,svg.props.height,svg.props.stroke],['svg','16','16','currentColor']);
+ }
+ assert.equal(actions.find(item=>text(item)==='Dispositivos de captura').props.href,'/capture/pair');
 }finally{Object.assign(React,original);fs.rmSync(root,{recursive:true,force:true});}
