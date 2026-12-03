@@ -2,7 +2,7 @@ const fs=require('fs'),path=require('path'),assert=require('node:assert/strict')
 const folder=path.resolve('.finance-test');
 for(const dir of ['lib','components']){fs.mkdirSync(path.join(folder,dir),{recursive:true});for(const name of fs.readdirSync(dir)){if(!name.endsWith('.js'))continue;fs.writeFileSync(path.join(folder,dir,name),swc.transformSync(fs.readFileSync(path.join(dir,name),'utf8'),{filename:name,jsc:{parser:{syntax:'ecmascript',jsx:true},transform:{react:{runtime:'automatic'}},target:'es2022'},module:{type:'commonjs'}}).code);}}
 try{
- const {parseMonth,maskMonth,parseMoney,consolidate,sankeyLayout,currentMonth,maskReal,completeReal,startOfMonth,endOfMonth,normalizeTransaction,sortedCategories}=require(path.join(folder,'lib/finance'));
+ const {parseMonth,maskMonth,parseMoney,consolidate,sankeyLayout,expenseDistribution,currentMonth,maskReal,completeReal,startOfMonth,endOfMonth,normalizeTransaction,sortedCategories}=require(path.join(folder,'lib/finance'));
  assert.deepEqual(parseMonth('3',2026),{value:'2026-03'});assert.deepEqual(parseMonth('11/2025'),{value:'2025-11'});assert.ok(parseMonth('13').error);assert.ok(parseMonth('02/26').error);assert.equal(maskMonth('122026'),'12/2026');
  assert.equal(maskReal('1250'),'R$ 1.250');assert.equal(completeReal('1250'),'R$ 1.250,00');assert.equal(completeReal('1250,5'),'R$ 1.250,50');assert.equal(maskReal('R$ 1.250,56'),'R$ 1.250,56');assert.equal(completeReal(''),'');
  assert.equal(parseMoney('1.234,56'),123456);assert.equal(parseMoney('12,3'),1230);assert.equal(parseMoney('0,01'),1);assert.equal(parseMoney('-5'),null);assert.equal(parseMoney('0'),null);assert.equal(parseMoney('1,234'),null);
@@ -25,9 +25,9 @@ try{
   {id:'a-out',name:'Água',flow:'out'},{id:'z-out',name:'Transporte',flow:'out'},
  ];
  const flowTransactions=[
-  {category:'a-in',amount:100,month},{category:'z-in',amount:900,month},
-  {category:'a-out',amount:100,month},{category:'z-out',amount:200,month},
-  {category:'a-in',amount:9000,month:'2020-01'},
+  {id:'f1',category:'a-in',amount:100,month},{id:'f2',category:'z-in',amount:900,month},
+  {id:'f3',category:'a-out',amount:100,month},{id:'f4',category:'z-out',amount:200,month},
+  {id:'f5',category:'a-in',amount:9000,month:'2020-01'},
  ];
  const flowSummary=consolidate(flowCategories,flowTransactions,month,month);
  const ranked=sankeyLayout(flowSummary);
@@ -36,11 +36,21 @@ try{
  assert.ok(ranked.left[0].y<ranked.left[1].y&&ranked.right[0].y<ranked.right[1].y);
  assert.deepEqual(flowSummary.left.map(node=>node.id),['a-in','z-in']);
  const updated=flowTransactions.map(row=>row.category==='z-in'?{...row,amount:100}:row);
- updated.push({category:'a-out',amount:700,month});
+ updated.push({id:'f6',category:'a-out',amount:700,month});
  const reranked=sankeyLayout(consolidate(flowCategories,updated,month,month));
  assert.deepEqual(reranked.left.map(node=>node.id),['a-in','z-in','system-deficit']);
  assert.deepEqual(reranked.right.map(node=>node.id),['a-out','z-out']);
+ const shares=expenseDistribution(flowSummary);
+ assert.deepEqual(shares.map(row=>row.id),['z-out','a-out']);
+ assert.equal(shares[0].share,shares[0].cumulativeShare);
+ assert.equal(shares[0].share,2/3);
+ assert.equal(shares.at(-1).cumulativeShare,1);
+ assert.deepEqual(expenseDistribution(consolidate(flowCategories,updated,month,month)).map(row=>row.id),['a-out','z-out']);
+ assert.deepEqual(expenseDistribution(consolidate(flowCategories,flowTransactions,'2020-01','2020-01')),[]);
  const FinanceView=require(path.join(folder,'components/FinanceView')).default;
+ const distributionHtml=renderToStaticMarkup(React.createElement(FinanceView,{categories:flowCategories,transactions:flowTransactions,configured:true,setFinance(){}}));
+ assert.match(distributionHtml,/points="50,33\.\d+ 150,0"/);
+ assert.match(distributionHtml,/finance-distribution-share">66,67%/);
  const html=renderToStaticMarkup(React.createElement(FinanceView,{categories,transactions:tx,configured:true,setFinance(){}}));assert.match(html,/Saldo restante/);assert.match(html,/Gerenciar categorias/);assert.match(html,/R\$ 400,00/);assert.match(html,/role="button"/);assert.match(html,/Adicionar valor/);assert.match(html,/Tamanho do gráfico financeiro/);assert.match(html,/width:100%;min-width:700px;height:auto/);
  const deficitHtml=renderToStaticMarkup(React.createElement(FinanceView,{categories,transactions:[{id:'deficit',category:'b',amount:60000,month}],configured:true,setFinance(){}}));assert.match(deficitHtml,/Saldo faltante/);assert.match(deficitHtml,/#f26d64/);assert.match(deficitHtml,/-R\$ 600,00/);assert.doesNotMatch(deficitHtml,/Entradas \+ saldo faltante/);
  const partialDeficit=renderToStaticMarkup(React.createElement(FinanceView,{categories,transactions:[{id:'partial-in',category:'a',amount:100000,month},{id:'partial-out',category:'b',amount:160000,month}],configured:true,setFinance(){}}));assert.match(partialDeficit,/<text x="550" y="44"[^>]*>R\$ 1.000,00<\/text>/);assert.match(partialDeficit,/Saldo faltante: -R\$ 600,00/);
@@ -61,6 +71,10 @@ try{
  try{
   const render=()=>{cursor=0;return FinanceView({...model,configured:true,setFinance:update=>{model=typeof update==='function'?update(model):update;}});};
   let tree=render();const beforeZoom=JSON.stringify(model);let zoomControl=walk(tree,node=>node.props['aria-label']==='Tamanho do gráfico financeiro');assert.equal(zoomControl.props.min,'50');assert.equal(zoomControl.props.max,'200');assert.equal(zoomControl.props.step,'1');zoomControl.props.onChange({target:{value:'73'}});tree=render();assert.equal(walk(tree,node=>node.type?.name==='Sankey').props.zoom,73);assert.equal(JSON.stringify(model),beforeZoom,'Zoom never modifies financial data');button(tree,'Redefinir').props.onClick();tree=render();assert.equal(walk(tree,node=>node.type?.name==='Sankey').props.zoom,100);
+  walk(tree,node=>node.props['aria-label']==='Tamanho do gráfico financeiro').props.onChange({target:{value:'101'}});
+  tree=render();assert.ok(walk(tree,node=>node.props.className==='finance-charts finance-charts-expanded'));
+  button(tree,'Redefinir').props.onClick();
+  tree=render();assert.ok(walk(tree,node=>node.props.className==='finance-charts'));
   button(tree,'Gerenciar categorias').props.onClick();tree=render();control(label(tree,'Nome'),'input').props.onChange({target:{value:'Salário'}});tree=render();button(tree,'+ Criar categoria').props.onClick();assert.equal(model.categories.length,1);assert.equal(model.categories[0].flow,'in');
   tree=render();assert.ok(walk(tree,node=>node.props?.['aria-label']==='Categorias de entradas'));assert.ok(walk(tree,node=>node.props?.['aria-label']==='Categorias de saídas'));button(tree,'Fechar').props.onClick();tree=render();control(label(tree,'Categoria'),'select').props.onChange({target:{value:model.categories[0].id}});control(label(tree,'Valor'),'input').props.onChange({target:{value:'1.500,00',selectionStart:8}});walk(label(tree,'Data'),node=>node.type?.name==='DateInput').props.onChange({target:{value:month+'-15'}});walk(tree,node=>node.props?.['aria-label']==='Observação do lançamento').props.onChange({target:{value:'Compra planejada\nGuardar comprovante'}});tree=render();button(tree,'+ Adicionar').props.onClick();assert.equal(model.transactions.length,1);assert.equal(model.transactions[0].amount,150000);assert.equal(model.transactions[0].date,month+'-15');assert.equal(model.transactions[0].notes,'Compra planejada\nGuardar comprovante');
   tree=render();for(const [level,minWidth] of [[50,'350px'],[200,'1400px']]){walk(tree,node=>node.props['aria-label']==='Tamanho do gráfico financeiro').props.onChange({target:{value:String(level)}});tree=render();const chart=walk(tree,node=>node.type?.name==='Sankey'),svg=walk(chart.type(chart.props),node=>node.type==='svg');assert.equal(svg.props.style.width,level+'%');assert.equal(svg.props.style.minWidth,minWidth);assert.equal(svg.props.style.height,'auto','Intrinsic height lets the table follow zoom without reserved space');assert.equal(svg.props.style.transform,undefined);}button(tree,'Redefinir').props.onClick();
