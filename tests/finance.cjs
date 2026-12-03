@@ -20,6 +20,26 @@ try{
  const specific=consolidate(categories,byDay,'2026-10-10','2026-10-20');assert.equal(specific.income,200);assert.equal(specific.expense,50);assert.equal(consolidate(categories,byDay,'2026-10-01','2026-10-31').income,600);assert.equal(consolidate(categories,byDay,'2026-01-01','2026-12-31').expense,50);
  const {parseDateInput}=require(path.join(folder,'lib/dateInput'));assert.equal(parseDateInput('14/10',2026).value,'2026-10-14');
  const layout=sankeyLayout(positive);assert.ok(Math.abs(layout.left.reduce((s,n)=>s+n.h,0)-layout.right.reduce((s,n)=>s+n.h,0))<0.001);
+ const flowCategories=[
+  {id:'a-in',name:'Aluguel',flow:'in'},{id:'z-in',name:'Vendas',flow:'in'},
+  {id:'a-out',name:'Água',flow:'out'},{id:'z-out',name:'Transporte',flow:'out'},
+ ];
+ const flowTransactions=[
+  {category:'a-in',amount:100,month},{category:'z-in',amount:900,month},
+  {category:'a-out',amount:100,month},{category:'z-out',amount:200,month},
+  {category:'a-in',amount:9000,month:'2020-01'},
+ ];
+ const flowSummary=consolidate(flowCategories,flowTransactions,month,month);
+ const ranked=sankeyLayout(flowSummary);
+ assert.deepEqual(ranked.left.map(node=>node.id),['z-in','a-in']);
+ assert.deepEqual(ranked.right.map(node=>node.id),['z-out','a-out','system-balance']);
+ assert.ok(ranked.left[0].y<ranked.left[1].y&&ranked.right[0].y<ranked.right[1].y);
+ assert.deepEqual(flowSummary.left.map(node=>node.id),['a-in','z-in']);
+ const updated=flowTransactions.map(row=>row.category==='z-in'?{...row,amount:100}:row);
+ updated.push({category:'a-out',amount:700,month});
+ const reranked=sankeyLayout(consolidate(flowCategories,updated,month,month));
+ assert.deepEqual(reranked.left.map(node=>node.id),['a-in','z-in','system-deficit']);
+ assert.deepEqual(reranked.right.map(node=>node.id),['a-out','z-out']);
  const FinanceView=require(path.join(folder,'components/FinanceView')).default;
  const html=renderToStaticMarkup(React.createElement(FinanceView,{categories,transactions:tx,configured:true,setFinance(){}}));assert.match(html,/Saldo restante/);assert.match(html,/Gerenciar categorias/);assert.match(html,/R\$ 400,00/);assert.match(html,/role="button"/);assert.match(html,/Adicionar valor/);assert.match(html,/Tamanho do gráfico financeiro/);assert.match(html,/width:100%;min-width:700px;height:auto/);
  const deficitHtml=renderToStaticMarkup(React.createElement(FinanceView,{categories,transactions:[{id:'deficit',category:'b',amount:60000,month}],configured:true,setFinance(){}}));assert.match(deficitHtml,/Saldo faltante/);assert.match(deficitHtml,/#f26d64/);assert.match(deficitHtml,/-R\$ 600,00/);assert.doesNotMatch(deficitHtml,/Entradas \+ saldo faltante/);
