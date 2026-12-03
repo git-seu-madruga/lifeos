@@ -417,12 +417,6 @@ button:disabled { opacity: .5; cursor: default; }
 .finance-income { color:#59ce9b; }.finance-expense { color:var(--red); }.finance-balance { color:var(--blue); }
 .finance-card { background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:20px;margin:18px 0; }
 .finance-card h2 { margin:0 0 16px;font-size:18px; }
-.finance-charts { display:flex;flex-wrap:wrap;gap:18px;margin:18px 0; }
-.finance-charts>.finance-card { min-width:0;margin:0; }
-.finance-flow-card { flex:2 1 min(100%,var(--finance-flow-min)); }
-.finance-distribution-card { flex:1 1 min(100%,365px); }
-.finance-charts-expanded>.finance-card { flex-basis:100%; }
-@media(orientation:portrait) { .finance-charts>.finance-card { flex-basis:100%; } }
 .finance-distribution-legend { display:flex;flex-wrap:wrap;gap:8px 16px;font-size:12px;color:var(--muted); }
 .finance-distribution-legend span { display:inline-flex;gap:6px;align-items:center; }
 .finance-distribution-legend i { display:block;width:15px;border-radius:2px; }

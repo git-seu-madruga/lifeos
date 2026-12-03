@@ -12,7 +12,7 @@ export default function ExpenseDistribution({summary}){
  const width=rows.length*100;
  const line=rows.map((row,index)=>`${index*100+50},${100-row.cumulativeShare*100}`).join(' ');
 
- return <section className="finance-card finance-distribution-card">
+ return <section className="finance-card">
   <h2>Despesas por categoria</h2>
   {rows.length===0?<p className="finance-empty">Nenhuma despesa no período.</p>:<>
    <div className="finance-distribution-legend">
