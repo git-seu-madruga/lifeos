@@ -56,6 +56,24 @@ try{
   tree=render();button(tree,'Fechar').props.onClick();tree=render();control(label(tree,'Categoria'),'select').props.onChange({target:{value:oldId}});control(label(tree,'Valor'),'input').props.onChange({target:{value:'50,00',selectionStart:5}});walk(label(tree,'Data'),node=>node.type?.name==='DateInput').props.onChange({target:{value:'2020-01-15'}});let warning='';global.window.confirm=message=>{warning=message;return false;};tree=render();button(tree,'+ Adicionar').props.onClick();assert.equal(model.transactions.length,1);assert.ok(warning.includes('01/2020'));global.window.confirm=()=>true;button(tree,'+ Adicionar').props.onClick();assert.equal(model.transactions.length,2);
   tree=render();walk(tree,node=>node.type?.name==='Sankey').props.onSelect(oldId);tree=render();button(tree,'Editar').props.onClick();tree=render();walk(tree,node=>node.type?.name==='DateInput'&&node.props['aria-label']==='Editar data do lançamento').props.onChange({target:{value:'2020-02-01'}});tree=render();global.window.confirm=message=>{warning=message;return false;};button(tree,'Salvar').props.onClick();assert.equal(model.transactions[0].date,month+'-10');assert.ok(warning.includes('02/2020'));global.window.confirm=()=>true;button(tree,'Salvar').props.onClick();assert.equal(model.transactions[0].date,'2020-02-01');
   tree=render();walk(tree,node=>node.type?.name==='MonthInput').props.onChange('2020-02');tree=render();global.window.confirm=message=>{warning=message;return false;};button(tree,'Excluir').props.onClick();assert.equal(model.transactions.length,2);assert.ok(warning.includes('fora do mês atual'));assert.ok(warning.includes('02/2020'));
+  button(tree,'Fechar').props.onClick();
+  model.categories=[{id:'old-plan',name:'Plano de Saude',flow:'out',archived:true},{id:'source',name:'Consultas',flow:'out'},{id:'income',name:'Plano de saúde',flow:'in'}];
+  model.transactions=[
+   {id:'a',category:'old-plan',date:'2025-01-08',amount:12500,notes:'Preservar'},
+   {id:'b',category:'source',date:'2026-10-09',amount:22000,notes:''},
+  ];
+  const planBefore=structuredClone(model);
+  button(render(),'Gerenciar categorias').props.onClick();
+  tree=render();const sources=walk(tree,node=>node.props?.['aria-label']==='Categorias de saídas');
+  const sourceRow=walk(sources,node=>node.type==='li'&&!!walk(node,child=>child.type==='span'&&React.Children.toArray(child.props.children).includes('Consultas')));
+  button(sourceRow,'Editar').props.onClick();
+  control(label(render(),'Nome'),'input').props.onChange({target:{value:'PLANO de saúde!'}});
+  button(render(),'Salvar categoria').props.onClick();
+  assert.deepEqual(model,planBefore);assert.match(warning,/Mesclar.*todos os meses.*reativada/);
+  global.window.confirm=()=>true;
+  button(render(),'Salvar categoria').props.onClick();
+  assert.deepEqual(model.categories,[{id:'old-plan',name:'PLANO de saúde!',flow:'out',archived:false},planBefore.categories[2]]);
+  assert.deepEqual(model.transactions,[planBefore.transactions[0],{...planBefore.transactions[1],category:'old-plan'}]);
  }finally{React.useState=originalState;React.useRef=originalRef;React.useEffect=originalEffect;global.requestAnimationFrame=oldRAF;delete global.window;}
  console.log('PASSOU: mês com ano automático, valores em centavos, consolidação anual e por período, sobra e déficit automáticos, proporções do Sankey, blocos interativos e tela de configuração.');
 }finally{fs.rmSync(folder,{recursive:true,force:true});}

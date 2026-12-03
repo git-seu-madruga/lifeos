@@ -5,7 +5,7 @@ import {useBackLayer} from '../lib/useBackNavigation';
 import ModalLayer from "./ModalLayer";
 import LinkText, {TextLinks} from "./LinkText";
 import {useEffect,useState} from 'react';
-import {money,currentMonth,formatMonth,parseMoney,consolidate,sankeyLayout,maskReal,completeReal,startOfMonth,endOfMonth,normalizeTransaction,sortedCategories,matchingFinanceCategory,outsideFinanceMonths,financeHistory,financeAuditDate} from '../lib/finance';
+import {money,currentMonth,formatMonth,parseMoney,consolidate,sankeyLayout,maskReal,completeReal,startOfMonth,endOfMonth,normalizeTransaction,sortedCategories,matchingFinanceCategories,financeCategoryNameKey,outsideFinanceMonths,financeHistory,financeAuditDate} from '../lib/finance';
 import DateInput from './DateInput';
 import {dateKey} from '../lib/diary';
 import {formatDateInput} from '../lib/dateInput';
@@ -64,9 +64,27 @@ export default function FinanceView({categories=[],transactions=[],setFinance,co
  function beginEntry(){if(!amount&&!notes)updateEntryDate(currentEntryDate());}
  function add(){if(!entryDateValid || !entryDate){setError('Confirme uma data válida com Tab antes de adicionar.');return;}const value=parseMoney(amount),cat=categories.find(item=>item.id===category&&item.flow===flow&&!item.archived);if(!cat||!value){setError('Escolha uma categoria e informe um valor positivo, por exemplo 1.250,50.');return;}if(!confirmPeriod('Este novo lançamento',[entryDate]))return;setFinance(prev=>({...prev,transactions:[...prev.transactions,{id:uid('f'),name:cat.name,category:cat.id,date:entryDate,amount:value,notes,_createdAt:Date.now()}]}));setAmount('');setNotes('');setError('');}
  function saveCategory(){
-  const name=categoryName.trim();if(!name||name.length>100){setError('Informe um nome de categoria com até 100 caracteres.');return;}
-  const old=categories.find(item=>item.id===categoryEdit),duplicate=matchingFinanceCategory(categories,name,categoryFlow,categoryEdit);
-  if(duplicate){if(!categoryEdit&&duplicate.archived){if(!window.confirm(`Reativar a categoria “${duplicate.name}”? Seus lançamentos e histórico serão mantidos.`))return;restoreCategory(duplicate);setCategoryName('');setCategoryEdit(null);setError('');return;}setError('Já existe uma categoria com este nome e tipo. Edite a categoria existente.');return;}
+  const name=categoryName.trim();
+  if(!financeCategoryNameKey(name)||name.length>100){setError('Informe um nome de categoria com até 100 caracteres.');return;}
+  const old=categories.find(item=>item.id===categoryEdit);
+  const matches=matchingFinanceCategories(categories,name,categoryFlow,categoryEdit);
+  const target=matches.find(item=>!item.archived)||matches[0];
+  if(target){
+   const sources=old?[old,...matches]:matches;
+   const mergedIds=new Set(sources.map(item=>item.id));
+   const reactivation=sources.some(item=>item.archived)?' A categoria resultante ficará reativada.':'';
+   const flowChange=old&&old.flow!==categoryFlow?' Os lançamentos da categoria editada também mudarão de tipo.':'';
+   if(!window.confirm(`Mesclar ${sources.map(item=>`“${item.name}”`).join(', ')} em “${name}”? Os lançamentos de todos os meses ficarão nessa categoria.${reactivation}${flowChange}`))return;
+   setFinance(prev=>({...prev,
+    categories:prev.categories.flatMap(item=>item.id===target.id?[{...item,name,archived:false}]:mergedIds.has(item.id)?[]:[item]),
+    transactions:prev.transactions.map(item=>mergedIds.has(item.category)&&item.category!==target.id?{...item,category:target.id}:item),
+   }));
+   if(mergedIds.has(category))setCategory(target.id);
+   if(mergedIds.has(selected))setSelected(target.id);
+   if(mergedIds.has(editCategory))setEditCategory(target.id);
+   setCategoryName('');setCategoryEdit(null);setError('');
+   return;
+  }
   if(old&&old.flow!==categoryFlow&&transactions.some(item=>item.category===old.id)&&!window.confirm('Mudar o tipo desta categoria altera todos os lançamentos vinculados, inclusive de outros meses. Continuar?'))return;
   const value={...(old||{}),id:old?.id||uid('c'),name,flow:categoryFlow,archived:!!old?.archived};
   setFinance(prev=>({...prev,categories:old?prev.categories.map(item=>item.id===old.id?value:item):[...prev.categories,value]}));setCategoryName('');setCategoryEdit(null);setError('');

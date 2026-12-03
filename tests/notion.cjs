@@ -263,6 +263,31 @@ global.fetch=async(url,options={})=>{
  const auditCreated=auditAck.transactionMetadata['finance-audit']._createdAt,firstModified=auditAck.transactionMetadata['finance-audit']._modifiedAt;await synchronize(auditBase,auditDesired,financeB);const afterReplay=(await notionLib.readSnapshot(false,financeA)).state;let auditRecord=afterReplay.transactions.find(row=>row.name==='Teste de auditoria');assert.equal(auditRecord._createdAt,auditCreated);assert.equal(auditRecord._createdBy,'Conta A');assert.equal(auditRecord._modifiedAt,firstModified);assert.equal(auditRecord._modifiedBy,null,'Idempotent retries are not edits');assert.equal((await require(path.join(temp,'lib/server/coordination')).sharedActivity()).transactions.name,'Conta A','A replay also preserves the tab activity indicator');
  const auditEdit={...afterReplay,transactions:afterReplay.transactions.map(row=>row.id===auditRecord.id?{...row,amount:22222,_createdBy:'Forged',_createdAt:1}:row)};const editAck=await synchronize(afterReplay,auditEdit,financeB);assert.equal(editAck.transactionMetadata[auditRecord.id]._modifiedBy,'Conta B');assert.ok(editAck.transactionMetadata[auditRecord.id]._modifiedAt);assert.equal(sources.transactions.properties['LifeOS Modificado em'].type,'date');assert.equal(editAck.transactionMetadata[auditRecord.id]._createdBy,'Conta A');assert.equal(editAck.transactionMetadata[auditRecord.id]._createdAt,auditCreated);await assert.rejects(()=>synchronize(auditBase,auditDesired,financeA),e=>e.status===409);
  state=(await notionLib.readSnapshot()).state;auditRecord=state.transactions.find(row=>row.name==='Teste de auditoria');assert.equal(auditRecord.amount,22222);assert.equal(auditRecord._modifiedBy,'Conta B');const auditSchema=await notionLib.schema('transactions'),legacyPage=structuredClone(rows.get(state.transactions.find(row=>row.id!==auditRecord.id).id));legacyPage.created_time='2020-01-02T12:00:00Z';delete legacyPage.properties['LifeOS Inserido por'];delete legacyPage.properties['LifeOS Inserido em'];const legacyAudit=notionLib.decode('transactions',legacyPage,auditSchema);assert.equal(legacyAudit._createdBy,null);assert.equal(legacyAudit._createdAt,Date.parse(legacyPage.created_time));legacyPage.last_edited_time=legacyPage.created_time;legacyPage.properties['LifeOS Editado em']={date:{start:legacyPage.created_time}};legacyPage.properties['LifeOS Último editor']={rich_text:[{text:{content:'Conta A'}}]};assert.equal(notionLib.decode('transactions',legacyPage,auditSchema)._modifiedAt,null);legacyPage.properties['LifeOS Modificado em']={date:{start:'2020-01-02T12:00:01Z'}};assert.equal(notionLib.decode('transactions',legacyPage,auditSchema)._modifiedBy,'Conta A');legacyPage.properties['LifeOS Criado originalmente']={date:{start:'2019-01-01T00:00:00Z'}};assert.equal(notionLib.decode('transactions',legacyPage,auditSchema)._createdAt,Date.parse('2019-01-01T00:00:00Z'));
+ {
+  const {compactSyncState}=require(path.join(temp,'lib/notionDiff'));
+  const syncDelta=(base,next,guard)=>{const delta=compactSyncState(base,next);return synchronize(delta.base,delta.next,null,guard,true);};
+  const added={...state,categories:[...state.categories,{id:'merge-source',name:'Consultas',flow:'out'},{id:'merge-target',name:'Plano de Saude',flow:'out',archived:true}],transactions:[...state.transactions,{id:'merge-may',name:'Maio',category:'merge-source',date:'2025-05-01',amount:100,notes:'Manter'},{id:'merge-aug',name:'Agosto',category:'merge-source',date:'2026-08-01',amount:300,notes:''}]};
+  await syncDelta(state,added);
+  const snapshot=(await notionLib.readSnapshot()).state;
+  const source=snapshot.categories.find(item=>item.name==='Consultas'),target=snapshot.categories.find(item=>item.name==='Plano de Saude');
+  const plan=before=>({...before,categories:before.categories.filter(item=>item.id!==source.id).map(item=>item.id===target.id?{...item,name:'Plano de saúde',archived:false}:item),transactions:before.transactions.map(item=>item.category===source.id?{...item,category:target.id}:item)});
+  await assert.rejects(()=>syncDelta(snapshot,{...snapshot,categories:[...snapshot.categories,{id:'duplicate-plan',name:'PLANO-DE-SAÚDE!',flow:'out'}]}),/categoria equivalente/);
+  await syncDelta(snapshot,{...snapshot,transactions:[...snapshot.transactions,{id:'merge-nov',name:'Novembro',category:source.id,date:'2026-11-02',amount:200,notes:''}]});
+  await assert.rejects(()=>syncDelta(snapshot,plan(snapshot)),/não foram incluídos na mesclagem/);
+  assert.equal(rows.get(source.id).in_trash,false);
+  const current=(await notionLib.readSnapshot()).state,expected=plan(current);
+  let writes=0;
+  await assert.rejects(()=>syncDelta(current,expected,async()=>{if(++writes===3)throw Error('Interrupção de teste');}),/Interrupção de teste/);
+  assert.equal(rows.get(source.id).in_trash,false);
+  await syncDelta(current,expected);
+  await syncDelta(current,expected);
+  state=(await notionLib.readSnapshot()).state;
+  assert.equal(state.categories.find(item=>item.id===target.id).name,'Plano de saúde');
+  assert.equal(state.categories.find(item=>item.id===target.id).archived,false);
+  assert.equal(state.categories.some(item=>item.id===source.id),false);
+  const moved=state.transactions.filter(item=>item.category===target.id);
+  assert.deepEqual(moved.map(({date,amount,notes})=>({date,amount,notes})),[{date:'2025-05-01',amount:100,notes:'Manter'},{date:'2026-08-01',amount:300,notes:''},{date:'2026-11-02',amount:200,notes:''}]);
+ }
  const financeDeleteStart=calls.length;await synchronize(state,{...state,categories:[],transactions:[]});const trashCalls=calls.slice(financeDeleteStart).filter(call=>call.body?.in_trash);assert.equal(trashCalls[0].route,`/pages/${state.transactions[0].id}`,'Lançamentos excluídos antes das categorias');
  delete process.env.NOTION_FINANCE_CATEGORIES_DATABASE_ID;delete process.env.NOTION_FINANCE_TRANSACTIONS_DATABASE_ID;const optionalFinance=(await notionLib.readSnapshot()).state;assert.equal(optionalFinance.financeConfigured,false);assert.deepEqual(optionalFinance.categories,[]);assert.deepEqual(optionalFinance.transactions,[]);
  {
