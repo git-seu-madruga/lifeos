@@ -2,7 +2,7 @@ const fs=require('fs'),path=require('path'),assert=require('node:assert/strict')
 const folder=path.resolve('.finance-test');
 for(const dir of ['lib','components']){fs.mkdirSync(path.join(folder,dir),{recursive:true});for(const name of fs.readdirSync(dir)){if(!name.endsWith('.js'))continue;fs.writeFileSync(path.join(folder,dir,name),swc.transformSync(fs.readFileSync(path.join(dir,name),'utf8'),{filename:name,jsc:{parser:{syntax:'ecmascript',jsx:true},transform:{react:{runtime:'automatic'}},target:'es2022'},module:{type:'commonjs'}}).code);}}
 try{
- const {parseMonth,maskMonth,parseMoney,consolidate,sankeyLayout,expenseDistribution,currentMonth,maskReal,completeReal,startOfMonth,endOfMonth,normalizeTransaction,sortedCategories}=require(path.join(folder,'lib/finance'));
+ const {parseMonth,maskMonth,parseMoney,consolidate,sankeyLayout,categoryDistribution,currentMonth,maskReal,completeReal,startOfMonth,endOfMonth,normalizeTransaction,sortedCategories}=require(path.join(folder,'lib/finance'));
  assert.deepEqual(parseMonth('3',2026),{value:'2026-03'});assert.deepEqual(parseMonth('11/2025'),{value:'2025-11'});assert.ok(parseMonth('13').error);assert.ok(parseMonth('02/26').error);assert.equal(maskMonth('122026'),'12/2026');
  assert.equal(maskReal('1250'),'R$ 1.250');assert.equal(completeReal('1250'),'R$ 1.250,00');assert.equal(completeReal('1250,5'),'R$ 1.250,50');assert.equal(maskReal('R$ 1.250,56'),'R$ 1.250,56');assert.equal(completeReal(''),'');
  assert.equal(parseMoney('1.234,56'),123456);assert.equal(parseMoney('12,3'),1230);assert.equal(parseMoney('0,01'),1);assert.equal(parseMoney('-5'),null);assert.equal(parseMoney('0'),null);assert.equal(parseMoney('1,234'),null);
@@ -37,24 +37,31 @@ try{
  assert.deepEqual(flowSummary.left.map(node=>node.id),['a-in','z-in']);
  const updated=flowTransactions.map(row=>row.category==='z-in'?{...row,amount:100}:row);
  updated.push({id:'f6',category:'a-out',amount:700,month});
- const reranked=sankeyLayout(consolidate(flowCategories,updated,month,month));
+ const updatedSummary=consolidate(flowCategories,updated,month,month);
+ const reranked=sankeyLayout(updatedSummary);
  assert.deepEqual(reranked.left.map(node=>node.id),['a-in','z-in','system-deficit']);
  assert.deepEqual(reranked.right.map(node=>node.id),['a-out','z-out']);
- const shares=expenseDistribution(flowSummary);
+ const shares=categoryDistribution(flowSummary.right,flowSummary.expense);
  assert.deepEqual(shares.map(row=>row.id),['z-out','a-out']);
  assert.equal(shares[0].share,shares[0].cumulativeShare);
  assert.equal(shares[0].share,2/3);
  assert.equal(shares[0].cumulativeValue,shares[0].value);
  assert.equal(shares.at(-1).cumulativeValue,flowSummary.expense);
  assert.equal(shares.at(-1).cumulativeShare,1);
- assert.deepEqual(expenseDistribution(consolidate(flowCategories,updated,month,month)).map(row=>row.id),['a-out','z-out']);
- assert.deepEqual(expenseDistribution(consolidate(flowCategories,flowTransactions,'2020-01','2020-01')),[]);
+ assert.deepEqual(categoryDistribution(updatedSummary.right,updatedSummary.expense).map(row=>row.id),['a-out','z-out']);
+ assert.deepEqual(categoryDistribution(negative.left,negative.income),[]);
+ const incomeShares=categoryDistribution(flowSummary.left,flowSummary.income);
+ assert.deepEqual(incomeShares.map(row=>[row.id,row.share,row.cumulativeShare,row.cumulativeValue]),[
+  ['z-in',.9,.9,900],['a-in',.1,1,1000],
+ ]);
+ assert.deepEqual(categoryDistribution(updatedSummary.left,updatedSummary.income).map(row=>row.id),['a-in','z-in']);
  const FinanceView=require(path.join(folder,'components/FinanceView')).default;
  const distributionHtml=renderToStaticMarkup(React.createElement(FinanceView,{categories:flowCategories,transactions:flowTransactions,configured:true,setFinance(){}}));
  assert.match(distributionHtml,/points="50,33\.\d+ 150,0"/);
  assert.match(distributionHtml,/finance-distribution-share">66,67%/);
  assert.match(distributionHtml,/finance-distribution-point-label"><span>R\$\s3,00<\/span><strong>100%<\/strong>/);
- assert.match(distributionHtml,/<\/svg>[\s\S]*?<\/p><\/div><section class="finance-card"><h2>Despesas por categoria<\/h2>/);
+ assert.match(distributionHtml,/<\/svg>[\s\S]*?<\/p><\/div><section class="finance-card"><h2>Entradas por categoria<\/h2>[\s\S]*?<\/section><section class="finance-card"><h2>Despesas por categoria<\/h2>/);
+ assert.match(distributionHtml,/finance-distribution-point-label"><span>R\$\s10,00<\/span><strong>100%<\/strong>/);
  const html=renderToStaticMarkup(React.createElement(FinanceView,{categories,transactions:tx,configured:true,setFinance(){}}));assert.match(html,/Saldo restante/);assert.match(html,/Gerenciar categorias/);assert.match(html,/R\$ 400,00/);assert.match(html,/role="button"/);assert.match(html,/Adicionar valor/);assert.match(html,/Tamanho do gráfico financeiro/);assert.match(html,/width:100%;min-width:700px;height:auto/);
  const deficitHtml=renderToStaticMarkup(React.createElement(FinanceView,{categories,transactions:[{id:'deficit',category:'b',amount:60000,month}],configured:true,setFinance(){}}));assert.match(deficitHtml,/Saldo faltante/);assert.match(deficitHtml,/#f26d64/);assert.match(deficitHtml,/-R\$ 600,00/);assert.doesNotMatch(deficitHtml,/Entradas \+ saldo faltante/);
  const partialDeficit=renderToStaticMarkup(React.createElement(FinanceView,{categories,transactions:[{id:'partial-in',category:'a',amount:100000,month},{id:'partial-out',category:'b',amount:160000,month}],configured:true,setFinance(){}}));assert.match(partialDeficit,/<text x="550" y="44"[^>]*>R\$ 1.000,00<\/text>/);assert.match(partialDeficit,/Saldo faltante: -R\$ 600,00/);

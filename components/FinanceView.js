@@ -11,7 +11,7 @@ import {dateKey} from '../lib/diary';
 import {formatDateInput} from '../lib/dateInput';
 import AutoTextarea from './AutoTextarea';
 import MonthInput from './MonthInput';
-import ExpenseDistribution from './ExpenseDistribution';
+import CategoryDistribution from './CategoryDistribution';
 function editMoney(event,setValue) {
  const input=event.target,count=input.value.slice(0,input.selectionStart).replace(/[^0-9,]/g,'').length;
  const masked=maskReal(input.value);setValue(masked);
@@ -104,7 +104,8 @@ export default function FinanceView({categories=[],transactions=[],setFinance,co
   {!valid?<p className="date-error" role="alert">O início do período deve ser anterior ou igual ao fim.</p>:<>
    <div className="finance-summary"><div><span>Entradas</span><strong className="finance-income">{money(summary.income)}</strong></div><div><span>Saídas</span><strong className="finance-expense">{money(summary.expense)}</strong></div><div><span>Saldo {mode==='month'?'do mês':'do período'}</span><strong className={summary.balance<0?'finance-expense':'finance-balance'}>{money(summary.balance)}</strong><small>Entradas − saídas</small></div></div>
    <div className="finance-card"><div className="finance-heading"><h2>Fluxo {mode==='month'?'do mês':'do período'}</h2><span className="muted small">Clique no nome para editar ou excluir lançamentos</span></div><div className="finance-zoom-controls"><label htmlFor="finance-sankey-zoom">Zoom<input id="finance-sankey-zoom" type="range" min="50" max="200" step="1" value={zoom} aria-label="Tamanho do gráfico financeiro" aria-valuetext={`${zoom}%`} disabled={!summary.total} onChange={e=>changeZoom(e.target.value)}/><output htmlFor="finance-sankey-zoom">{zoom}%</output></label><button type="button" className="ghost" disabled={zoom===100} onClick={()=>changeZoom(100)}>Redefinir</button></div><Sankey zoom={zoom} summary={summary} onSelect={id=>{setSelected(id);setEditing(null);setError('');}}/><p className="muted small">Saldo restante e saldo faltante são cálculos automáticos.</p></div>
-   <ExpenseDistribution summary={summary}/>
+   <CategoryDistribution summary={summary} flow="in"/>
+   <CategoryDistribution summary={summary} flow="out"/>
   </>}
   <div className="finance-card"><h2>Adicionar valor</h2><div className="finance-form">
    <label>Tipo<select className="search" value={flow} onChange={e=>{setFlow(e.target.value);setCategory('');}}><option value="in">Entrada</option><option value="out">Saída</option></select></label>

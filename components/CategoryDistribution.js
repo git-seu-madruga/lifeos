@@ -1,4 +1,4 @@
-import {expenseDistribution,money} from '../lib/finance';
+import {categoryDistribution,money} from '../lib/finance';
 
 const percent=new Intl.NumberFormat('pt-BR',{style:'percent',maximumFractionDigits:2});
 function displayShare(share){
@@ -7,15 +7,17 @@ function displayShare(share){
  return percent.format(share);
 }
 
-export default function ExpenseDistribution({summary}){
- const rows=expenseDistribution(summary);
+export default function CategoryDistribution({summary,flow}){
+ const income=flow==='in';
+ const total=income?summary.income:summary.expense;
+ const rows=categoryDistribution(income?summary.left:summary.right,total);
  const width=rows.length*100;
  const line=rows.map((row,index)=>`${index*100+50},${100-row.cumulativeShare*100}`).join(' ');
- const minWidth=`max(${rows.length*104}px, ${rows.length*(money(summary.expense).length+2)}ch)`;
+ const minWidth=`max(${rows.length*104}px, ${rows.length*(money(total).length+2)}ch)`;
 
  return <section className="finance-card">
-  <h2>Despesas por categoria</h2>
-  {rows.length===0?<p className="finance-empty">Nenhuma despesa no período.</p>:<>
+  <h2>{income?'Entradas':'Despesas'} por categoria</h2>
+  {rows.length===0?<p className="finance-empty">Nenhuma {income?'entrada':'despesa'} no período.</p>:<>
    <div className="finance-distribution-legend">
     <span><i className="finance-distribution-bar-key" aria-hidden="true"/>% da categoria</span>
     <span><i className="finance-distribution-line-key" aria-hidden="true"/>% acumulado</span>
@@ -24,7 +26,7 @@ export default function ExpenseDistribution({summary}){
     <div className="finance-distribution-axis" aria-hidden="true">
      {[100,75,50,25,0].map(tick=><span key={tick} style={{bottom:`${tick}%`}}>{tick}%</span>)}
     </div>
-    <div className="finance-distribution-scroll" tabIndex={0} role="region" aria-label="Participação individual e acumulada das despesas">
+    <div className="finance-distribution-scroll" tabIndex={0} role="region" aria-label={`Participação individual e acumulada das ${income?'entradas':'despesas'}`}>
      <div className="finance-distribution-inner" style={{minWidth}}>
       <div className="finance-distribution-plot" aria-hidden="true">
        <svg viewBox={`0 0 ${width} 100`} preserveAspectRatio="none">
