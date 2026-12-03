@@ -5,13 +5,17 @@ import {useBackLayer} from '../lib/useBackNavigation';
 import ModalLayer from "./ModalLayer";
 import LinkText, {TextLinks} from "./LinkText";
 import {useEffect,useState} from 'react';
-import {money,currentMonth,formatMonth,parseMoney,consolidate,sankeyLayout,maskReal,completeReal,startOfMonth,endOfMonth,normalizeTransaction,sortedCategories,matchingFinanceCategories,financeCategoryNameKey,outsideFinanceMonths,financeHistory,financeAuditDate} from '../lib/finance';
+import {money,currentMonth,formatMonth,parseMoney,consolidate,sankeyLayout,maskReal,completeReal,startOfMonth,endOfMonth,normalizeTransaction,sortedCategories,matchingFinanceCategories,financeCategoryNameKey,outsideFinanceMonths,financeHistory,financeHistoryTableRows,financeAuditDate} from '../lib/finance';
 import DateInput from './DateInput';
 import {dateKey} from '../lib/diary';
 import {formatDateInput} from '../lib/dateInput';
 import AutoTextarea from './AutoTextarea';
 import MonthInput from './MonthInput';
 import CategoryDistribution from './CategoryDistribution';
+const HISTORY_COLUMNS=[
+ ['date','Data do lançamento'],['type','Tipo'],['categoryName','Categoria'],['amount','Valor'],
+ ['createdAt','Inserido em'],['modifiedAt','Modificado em'],['createdBy','Inserido por'],['modifiedBy','Modificado por'],
+];
 function editMoney(event,setValue) {
  const input=event.target,count=input.value.slice(0,input.selectionStart).replace(/[^0-9,]/g,'').length;
  const masked=maskReal(input.value);setValue(masked);
@@ -52,6 +56,7 @@ export default function FinanceView({categories=[],transactions=[],setFinance,co
  const [manage,setManage]=useState(false),[categoryEdit,setCategoryEdit]=useState(null),[categoryName,setCategoryName]=useState(''),[categoryFlow,setCategoryFlow]=useState('in');
  const [selected,setSelected]=useState(null),[editing,setEditing]=useState(null),[editAmount,setEditAmount]=useState(''),[editDate,setEditDate]=useState(''),[editCategory,setEditCategory]=useState('');
  const [zoom,setZoom]=useState(100);
+ const [historySort,setHistorySort]=useState({key:'date',direction:'descending'});
  useEffect(()=>{try{const saved=Number(window.localStorage.getItem('lifeos:finance:sankey-zoom'));if(Number.isFinite(saved)&&saved>=50&&saved<=200)setZoom(Math.round(saved));}catch{}},[]);
  function changeZoom(value){const next=Math.max(50,Math.min(200,Math.round(Number(value))));if(!Number.isFinite(next))return;setZoom(next);try{window.localStorage?.setItem('lifeos:finance:sankey-zoom',String(next));}catch{}}
  const from=mode==='month'?startOfMonth(month):mode==='year'?`${year}-01-01`:start,to=mode==='month'?endOfMonth(month):mode==='year'?`${year}-12-31`:end;
@@ -114,7 +119,41 @@ export default function FinanceView({categories=[],transactions=[],setFinance,co
    <label>Valor<input className="search" inputMode="decimal" placeholder="R$ 0,00" value={amount} onChange={e=>{beginEntry();editMoney(e,setAmount);}} onBlur={()=>setAmount(completeReal(amount))} onKeyDown={e=>{if(e.key==='Enter')add();}}/></label>
    <button className="primary" onClick={add}>+ Adicionar</button>
   </div><label className="finance-note">Observação (opcional)<AutoTextarea className="search notes" rows={2} maxLength={10000} value={notes} onChange={e=>{beginEntry();setNotes(e.target.value);}} aria-label="Observação do lançamento" placeholder="Uma anotação para ajudar no gerenciamento…"/></label>{!filtered.length&&<p className="muted small">Crie uma categoria de {flow==='in'?'entrada':'saída'} em Gerenciar categorias.</p>}</div>
-  {valid&&<section className="finance-card finance-history" aria-label="Histórico de lançamentos"><div className="finance-heading"><h2>Histórico de lançamentos</h2><span className="muted small">{formatDateInput(from)} a {formatDateInput(to)} · {history.length} lançamento(s)</span></div><div className="finance-history-scroll"><table className="finance-history-table"><thead><tr><th>Data do lançamento</th><th>Tipo</th><th>Categoria</th><th>Valor</th><th>Inserido em</th><th>Modificado em</th><th>Inserido por</th><th>Modificado por</th><th>Ações</th></tr></thead><tbody>{history.map(item=>{const cat=categories.find(category=>category.id===item.category);return <tr key={item.id} data-transaction-id={item.id}><td>{formatDateInput(item.date)}</td><td className={cat?.flow==='in'?'finance-income':'finance-expense'}>{cat?.flow==='in'?'Entrada':cat?.flow==='out'?'Saída':'Não informado'}</td><td>{cat?.name||item.name||'Não informado'}{cat?.archived&&<small className="muted">Categoria inativa</small>}{item.notes&&<small className="finance-row-note"><LinkText text={item.notes}/></small>}</td><td className={cat?.flow==='in'?'finance-income':'finance-expense'}>{money(item.amount)}</td><td>{financeAuditDate(item._createdAt)}</td><td>{item._modifiedAt?financeAuditDate(item._modifiedAt):''}</td><td>{item._createdBy||(!item._notionId?'Aguardando salvar':'Não informado')}</td><td>{item._modifiedAt?(item._modifiedBy||'Não informado'):''}</td><td><div className="finance-history-actions"><button type="button" className="ghost" onClick={()=>{setSelected(item.category);editEntry(item);}}>Editar</button><button type="button" className="danger" onClick={()=>deleteEntry(item)}>Excluir</button></div></td></tr>;})}</tbody></table></div>{!history.length&&<p className="muted small">Nenhum lançamento neste período.</p>}</section>}
+  {valid&&<section className="finance-card finance-history" aria-label="Histórico de lançamentos">
+   <div className="finance-heading"><h2>Histórico de lançamentos</h2><span className="muted small">{formatDateInput(from)} a {formatDateInput(to)} · {history.length} lançamento(s)</span></div>
+   <div className="finance-history-scroll">
+    <table className="finance-history-table">
+     <thead><tr>
+      {HISTORY_COLUMNS.map(([key,label])=>{
+       const direction=historySort.key===key?historySort.direction:undefined;
+       return <th key={key} scope="col" aria-sort={direction}>
+        <button type="button" className="finance-history-sort" onClick={()=>setHistorySort(previous=>({
+         key,direction:previous.key===key&&previous.direction==='ascending'?'descending':'ascending',
+        }))}>
+         {label} <span aria-hidden="true">{direction==='ascending'?'↑':direction==='descending'?'↓':'↕'}</span>
+        </button>
+       </th>;
+      })}
+      <th scope="col">Ações</th>
+     </tr></thead>
+     <tbody>{financeHistoryTableRows(history,categories,historySort).map(({item,category,type,categoryName,createdBy,modifiedBy})=>{
+      const flowClass=category?.flow==='in'?'finance-income':category?.flow==='out'?'finance-expense':undefined;
+      return <tr key={item.id} data-transaction-id={item.id}>
+       <td>{formatDateInput(item.date)}</td><td className={flowClass}>{type}</td>
+       <td>{categoryName}{category?.archived&&<small className="muted">Categoria inativa</small>}{item.notes&&<small className="finance-row-note"><LinkText text={item.notes}/></small>}</td>
+       <td className={flowClass}>{money(item.amount)}</td>
+       <td>{financeAuditDate(item._createdAt)}</td><td>{item._modifiedAt?financeAuditDate(item._modifiedAt):''}</td>
+       <td>{createdBy}</td><td>{modifiedBy}</td>
+       <td><div className="finance-history-actions">
+        <button type="button" className="ghost" onClick={()=>{setSelected(item.category);editEntry(item);}}>Editar</button>
+        <button type="button" className="danger" onClick={()=>deleteEntry(item)}>Excluir</button>
+       </div></td>
+      </tr>;
+     })}</tbody>
+    </table>
+   </div>
+   {!history.length&&<p className="muted small">Nenhum lançamento neste período.</p>}
+  </section>}
   {error&&!manage&&!selected&&<p className="date-error" role="alert">{error}</p>}
   <ModalLayer open={!!(manage)} onClose={()=>{setManage(false)}}>{manage&&<div className="overlay" onClick={()=>setManage(false)}><div className="panel" role="dialog" aria-modal="true" aria-label="Categorias financeiras" onClick={e=>e.stopPropagation()}><div className="panel-head"><h2 className="grow">Categorias</h2><button className="ghost" onClick={()=>setManage(false)}>Fechar</button></div><p className="muted">Retire categorias sem apagar o histórico. Recriar o mesmo nome e tipo reativa a categoria original.</p><button className="ghost" aria-pressed={showInactive} onClick={()=>setShowInactive(!showInactive)}>{showInactive?'Ocultar categorias inativas':'Mostrar categorias inativas'}</button><div className="finance-form"><label>Nome<input className="search" value={categoryName} maxLength={100} onChange={e=>setCategoryName(e.target.value)}/></label><label>Tipo<select className="search" value={categoryFlow} onChange={e=>setCategoryFlow(e.target.value)}><option value="in">Entrada</option><option value="out">Saída</option></select></label><button className="primary" onClick={saveCategory}>{categoryEdit?'Salvar categoria':'+ Criar categoria'}</button>{categoryEdit&&<button className="ghost" onClick={()=>{setCategoryEdit(null);setCategoryName('');}}>Cancelar edição</button>}</div>{error&&<p className="date-error" role="alert">{error}</p>}<div className="finance-category-columns">{[["in","Entradas"],["out","Saídas"]].map(([type,title])=><section key={type} aria-label={`Categorias de ${title.toLowerCase()}`}><h3>{title}</h3><ul className="finance-list">{orderedCategories.filter(item=>item.flow===type&&(showInactive||!item.archived)).map(item=><li key={item.id}><span className="grow">{item.name}{item.archived&&<small className="muted">Inativa · histórico preservado</small>}</span><button className="ghost" onClick={()=>{setCategoryEdit(item.id);setCategoryName(item.name);setCategoryFlow(item.flow);}}>Editar</button><button className="ghost" onClick={()=>item.archived?restoreCategory(item):hideCategory(item)}>{item.archived?'Reativar':'Retirar'}</button></li>)}</ul>{!orderedCategories.some(item=>item.flow===type&&(showInactive||!item.archived))&&<p className="muted small">Nenhuma categoria.</p>}</section>)}</div></div></div>}</ModalLayer>
   <ModalLayer open={!!(selectedCategory)} onClose={()=>{setSelected(null)}}>{selectedCategory&&<div className="overlay" onClick={()=>setSelected(null)}><div className="panel" role="dialog" aria-modal="true" aria-label={`Lançamentos de ${selectedCategory.name}`} onClick={e=>e.stopPropagation()}><div className="panel-head"><h2 className="grow">{selectedCategory.name}</h2><button className="ghost" onClick={()=>setSelected(null)}>Fechar</button></div><p className="muted">Lançamentos de {formatDateInput(from)} a {formatDateInput(to)} · {selectedCategory.flow==='in'?'Entrada':'Saída'}</p><ul className="finance-list">{rows.map(item=><li key={item.id}><span className="grow">{formatDateInput(item.date)} · {money(item.amount)}{item.notes&&<small className="finance-row-note"><LinkText text={item.notes}/></small>}</span><button className="ghost" onClick={()=>editEntry(item)}>Editar</button><button className="danger" onClick={()=>deleteEntry(item)}>Excluir</button></li>)}</ul>{!rows.length&&<p className="muted">Nenhum lançamento neste período.</p>}{editing&&<div className="finance-edit"><h3>Editar lançamento</h3><div className="finance-form"><label>Categoria<select className="search" value={editCategory} onChange={e=>setEditCategory(e.target.value)}>{orderedCategories.filter(item=>!item.archived||item.id===transactions.find(row=>row.id===editing)?.category).map(item=><option key={item.id} value={item.id}>{item.name} · {item.flow==='in'?'Entrada':'Saída'}{item.archived?' (inativa)':''}</option>)}</select></label><label>Data<DateInput className="search" value={editDate} onChange={e=>setEditDate(e.target.value)} aria-label="Editar data do lançamento" onValidityChange={setEditDateValid}/></label><label>Valor<input className="search" inputMode="decimal" value={editAmount} onChange={e=>editMoney(e,setEditAmount)} onBlur={()=>setEditAmount(completeReal(editAmount))}/></label><button className="primary" onClick={saveEntry}>Salvar</button><button className="ghost" onClick={()=>setEditing(null)}>Cancelar</button></div><label className="finance-note">Observação (opcional)<AutoTextarea className="search notes" rows={2} maxLength={10000} value={editNotes} onChange={e=>setEditNotes(e.target.value)} aria-label="Editar observação do lançamento"/></label></div>}{error&&<p className="date-error" role="alert">{error}</p>}</div></div>}</ModalLayer>

@@ -65,9 +65,15 @@ try{
  const html=renderToStaticMarkup(React.createElement(FinanceView,{categories,transactions:tx,configured:true,setFinance(){}}));assert.match(html,/Saldo restante/);assert.match(html,/Gerenciar categorias/);assert.match(html,/R\$ 400,00/);assert.match(html,/role="button"/);assert.match(html,/Adicionar valor/);assert.match(html,/Tamanho do gráfico financeiro/);assert.match(html,/width:100%;min-width:700px;height:auto/);
  const deficitHtml=renderToStaticMarkup(React.createElement(FinanceView,{categories,transactions:[{id:'deficit',category:'b',amount:60000,month}],configured:true,setFinance(){}}));assert.match(deficitHtml,/Saldo faltante/);assert.match(deficitHtml,/#f26d64/);assert.match(deficitHtml,/-R\$ 600,00/);assert.doesNotMatch(deficitHtml,/Entradas \+ saldo faltante/);
  const partialDeficit=renderToStaticMarkup(React.createElement(FinanceView,{categories,transactions:[{id:'partial-in',category:'a',amount:100000,month},{id:'partial-out',category:'b',amount:160000,month}],configured:true,setFinance(){}}));assert.match(partialDeficit,/<text x="550" y="44"[^>]*>R\$ 1.000,00<\/text>/);assert.match(partialDeficit,/Saldo faltante: -R\$ 600,00/);
- const {financeHistory,financeAuditDate}=require(path.join(folder,'lib/finance'));
+ const {financeHistory,financeHistoryTableRows,financeAuditDate}=require(path.join(folder,'lib/finance'));
  const orderedInput=[{id:'old',date:month+'-10',category:'a',amount:100,_createdAt:300},{id:'first',date:month+'-20',category:'a',amount:200,_createdAt:100},{id:'last',date:month+'-20',category:'b',amount:300,_createdAt:200,_createdBy:'Conta A',_modifiedBy:'Conta B',_modifiedAt:'2026-10-20T12:00:00Z'},{id:'outside',date:'2020-01-01',category:'a',amount:1}];
  assert.deepEqual(financeHistory(orderedInput,month+'-01',endOfMonth(month)).map(row=>row.id),['last','first','old']);assert.equal(orderedInput[0].id,'old');assert.equal(financeAuditDate(null),'Não informado');assert.equal(financeAuditDate('invalid'),'Não informado');assert.ok(financeAuditDate('2026-10-20T12:00:00Z').includes('09:00:00'));
+ const history=financeHistory(orderedInput,month+'-01',endOfMonth(month));
+ const sortedHistory=(key,direction)=>financeHistoryTableRows(history,categories,{key,direction}).map(({item})=>item.id);
+ assert.deepEqual(sortedHistory('createdAt','ascending'),['first','last','old']);
+ assert.deepEqual(sortedHistory('createdAt','descending'),['old','last','first']);
+ assert.deepEqual(sortedHistory('modifiedAt','descending'),['last','first','old']);
+ assert.deepEqual(sortedHistory('categoryName','ascending'),['last','first','old']);
  const auditHtml=renderToStaticMarkup(React.createElement(FinanceView,{categories,transactions:orderedInput,configured:true,setFinance(){}}));const auditTable=auditHtml.slice(auditHtml.indexOf('finance-history-table'));for(const heading of ['Data do lançamento','Tipo','Categoria','Valor','Inserido em','Modificado em','Inserido por','Modificado por','Ações'])assert.ok(auditTable.includes(heading));assert.ok(auditTable.indexOf('data-transaction-id="last"')<auditTable.indexOf('data-transaction-id="first"'));assert.ok(auditTable.includes('Conta A'));assert.ok(auditTable.includes('Conta B'));assert.ok(auditTable.includes('Saída'));assert.ok(!auditTable.includes('data-transaction-id="outside"'));const originalRow=auditTable.match(/<tr[^>]*data-transaction-id="first"[\s\S]*?<\/tr>/)[0],cells=[...originalRow.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map(match=>match[1]);assert.equal(cells[5],'','No modification date on original insert');assert.equal(cells[7],'','No modification author on original insert');
  assert.equal(hasChanges({projects:[],transactions:[orderedInput[0]]},{projects:[],transactions:[{...orderedInput[0],_createdAt:999,_createdBy:'Other',_modifiedAt:'later'}]}),false,'Audit metadata is outside the writable diff');
  const setup=renderToStaticMarkup(React.createElement(FinanceView,{configured:false,setFinance(){}}));assert.match(setup,/NOTION_FINANCE_CATEGORIES_DATABASE_ID/);
@@ -81,6 +87,22 @@ try{
  const control=(node,type)=>walk(node,item=>item.type===type);
  try{
   const render=()=>{cursor=0;return FinanceView({...model,configured:true,setFinance:update=>{model=typeof update==='function'?update(model):update;}});};
+  model={categories,transactions:orderedInput};
+  const sortHeader=(tree,title)=>walk(tree,node=>node.type==='th'&&walk(node,child=>
+   child.type==='button'&&React.Children.toArray(child.props.children)[0].trim()===title));
+  const rowOrder=tree=>React.Children.toArray(walk(tree,node=>node.type==='tbody').props.children).map(row=>row.props['data-transaction-id']);
+  assert.equal(sortHeader(render(),'Data do lançamento').props['aria-sort'],'descending');
+  assert.deepEqual(rowOrder(render()),['last','first','old']);
+  walk(sortHeader(render(),'Valor'),node=>node.type==='button').props.onClick();
+  assert.equal(sortHeader(render(),'Valor').props['aria-sort'],'ascending');
+  assert.deepEqual(rowOrder(render()),['old','first','last']);
+  walk(sortHeader(render(),'Valor'),node=>node.type==='button').props.onClick();
+  assert.equal(sortHeader(render(),'Valor').props['aria-sort'],'descending');
+  assert.deepEqual(rowOrder(render()),['last','first','old']);
+  slots.length=0;
+  assert.equal(sortHeader(render(),'Data do lançamento').props['aria-sort'],'descending');
+  assert.equal(sortHeader(render(),'Valor').props['aria-sort'],undefined);
+  model={categories:[],transactions:[]};
   let tree=render();const beforeZoom=JSON.stringify(model);let zoomControl=walk(tree,node=>node.props['aria-label']==='Tamanho do gráfico financeiro');assert.equal(zoomControl.props.min,'50');assert.equal(zoomControl.props.max,'200');assert.equal(zoomControl.props.step,'1');zoomControl.props.onChange({target:{value:'73'}});tree=render();assert.equal(walk(tree,node=>node.type?.name==='Sankey').props.zoom,73);assert.equal(JSON.stringify(model),beforeZoom,'Zoom never modifies financial data');button(tree,'Redefinir').props.onClick();tree=render();assert.equal(walk(tree,node=>node.type?.name==='Sankey').props.zoom,100);
   button(tree,'Gerenciar categorias').props.onClick();tree=render();control(label(tree,'Nome'),'input').props.onChange({target:{value:'Salário'}});tree=render();button(tree,'+ Criar categoria').props.onClick();assert.equal(model.categories.length,1);assert.equal(model.categories[0].flow,'in');
   tree=render();assert.ok(walk(tree,node=>node.props?.['aria-label']==='Categorias de entradas'));assert.ok(walk(tree,node=>node.props?.['aria-label']==='Categorias de saídas'));button(tree,'Fechar').props.onClick();tree=render();control(label(tree,'Categoria'),'select').props.onChange({target:{value:model.categories[0].id}});control(label(tree,'Valor'),'input').props.onChange({target:{value:'1.500,00',selectionStart:8}});walk(label(tree,'Data'),node=>node.type?.name==='DateInput').props.onChange({target:{value:month+'-15'}});walk(tree,node=>node.props?.['aria-label']==='Observação do lançamento').props.onChange({target:{value:'Compra planejada\nGuardar comprovante'}});tree=render();button(tree,'+ Adicionar').props.onClick();assert.equal(model.transactions.length,1);assert.equal(model.transactions[0].amount,150000);assert.equal(model.transactions[0].date,month+'-15');assert.equal(model.transactions[0].notes,'Compra planejada\nGuardar comprovante');
