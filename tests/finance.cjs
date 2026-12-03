@@ -44,6 +44,8 @@ try{
  assert.deepEqual(shares.map(row=>row.id),['z-out','a-out']);
  assert.equal(shares[0].share,shares[0].cumulativeShare);
  assert.equal(shares[0].share,2/3);
+ assert.equal(shares[0].cumulativeValue,shares[0].value);
+ assert.equal(shares.at(-1).cumulativeValue,flowSummary.expense);
  assert.equal(shares.at(-1).cumulativeShare,1);
  assert.deepEqual(expenseDistribution(consolidate(flowCategories,updated,month,month)).map(row=>row.id),['a-out','z-out']);
  assert.deepEqual(expenseDistribution(consolidate(flowCategories,flowTransactions,'2020-01','2020-01')),[]);
@@ -51,6 +53,7 @@ try{
  const distributionHtml=renderToStaticMarkup(React.createElement(FinanceView,{categories:flowCategories,transactions:flowTransactions,configured:true,setFinance(){}}));
  assert.match(distributionHtml,/points="50,33\.\d+ 150,0"/);
  assert.match(distributionHtml,/finance-distribution-share">66,67%/);
+ assert.match(distributionHtml,/finance-distribution-point-label"><span>R\$\s3,00<\/span><strong>100%<\/strong>/);
  assert.match(distributionHtml,/<\/svg>[\s\S]*?<\/p><\/div><section class="finance-card"><h2>Despesas por categoria<\/h2>/);
  const html=renderToStaticMarkup(React.createElement(FinanceView,{categories,transactions:tx,configured:true,setFinance(){}}));assert.match(html,/Saldo restante/);assert.match(html,/Gerenciar categorias/);assert.match(html,/R\$ 400,00/);assert.match(html,/role="button"/);assert.match(html,/Adicionar valor/);assert.match(html,/Tamanho do gráfico financeiro/);assert.match(html,/width:100%;min-width:700px;height:auto/);
  const deficitHtml=renderToStaticMarkup(React.createElement(FinanceView,{categories,transactions:[{id:'deficit',category:'b',amount:60000,month}],configured:true,setFinance(){}}));assert.match(deficitHtml,/Saldo faltante/);assert.match(deficitHtml,/#f26d64/);assert.match(deficitHtml,/-R\$ 600,00/);assert.doesNotMatch(deficitHtml,/Entradas \+ saldo faltante/);
