@@ -784,6 +784,23 @@ body[data-qr-locked=true]>:not(.qr-lock-screen){visibility:hidden!important;poin
 .page-primary-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 .page-primary-actions>button{white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .finance-manage-action{margin-left:auto;display:flex;justify-content:flex-end}
+.finance-period-navigation { display:flex;align-items:center;gap:12px;min-width:0; }
+.finance-period-navigation>.date-control { width:200px;max-width:100%; }
+@media(max-width:640px) {
+ .finance-date-filters { display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 5px; }
+ .finance-date-filters>.segmented { padding:2px;gap:1px;justify-self:start; }
+ .finance-date-filters>.segmented button { min-height:34px;padding:0 4px;font-size:11px;letter-spacing:0;text-transform:none; }
+ .finance-period-navigation { gap:4px; }
+ .finance-period-navigation>.ghost { flex:none;justify-content:center;min-height:40px;padding:0 5px;font-size:12px; }
+ .finance-period-navigation>.ghost[aria-label] { width:25px;font-size:17px; }
+ .finance-period-navigation>.month-field,.finance-period-navigation>.finance-year,.finance-period-navigation>.date-control { flex:1;min-width:0;width:auto; }
+ .finance-period-navigation .search { width:100%;min-width:0;min-height:40px;padding:0 3px;font-size:13px;text-align:center; }
+ .finance-period-navigation .date-fields { gap:2px; }
+ .finance-period-navigation .date-fields>.search { min-width:0; }
+ .finance-period-navigation .date-calendar-click { width:26px;height:40px; }
+ .finance-period-navigation .date-calendar-click svg { width:17px; }
+ .finance-date-filters[data-mode="range"]>.finance-period-navigation,.finance-date-filters>.finance-manage-action { grid-column:1/-1; }
+}
 @media(max-width:600px){.page-status-row{gap:8px}.page-status-row>p{font-size:11px}.page-primary-actions{gap:5px}.page-primary-actions>button{font-size:12px;padding:8px 9px}.finance-manage-action{margin-left:auto}}
 
 .tabs.reordering .tab.reorder-selected{border-color:#94bdff;background:#234e86;box-shadow:inset 0 0 0 1px #94bdff;color:#fff}
