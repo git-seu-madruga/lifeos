@@ -135,7 +135,7 @@ try{
   assert.deepEqual(model,planBefore);assert.match(warning,/Mesclar.*todos os meses.*reativada/);
   global.window.confirm=()=>true;
   button(render(),'Salvar categoria').props.onClick();
-  assert.deepEqual(model.categories,[{id:'old-plan',name:'PLANO de saúde!',flow:'out',archived:false},planBefore.categories[2]]);
+  assert.deepEqual(model.categories,[{id:'old-plan',name:'PLANO de saúde!',flow:'out',archived:false,_mergedFrom:['source']},planBefore.categories[2]]);
   assert.deepEqual(model.transactions,[planBefore.transactions[0],{...planBefore.transactions[1],category:'old-plan'}]);
  }finally{React.useState=originalState;React.useRef=originalRef;React.useEffect=originalEffect;global.requestAnimationFrame=oldRAF;delete global.window;}
  console.log('PASSOU: mês com ano automático, valores em centavos, consolidação anual e por período, sobra e déficit automáticos, proporções do Sankey, blocos interativos e tela de configuração.');

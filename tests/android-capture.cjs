@@ -34,13 +34,18 @@ const sources={
  'app/lifeos/capture/Store.java':`package app.lifeos.capture; import android.content.Context; import org.json.JSONObject; import java.util.*;
  final class Store implements AutoCloseable {static final Map<String,String> prefs=new HashMap<>();static final List<JSONObject> queue=new ArrayList<>();static boolean auth=true;
  Store(Context c){} public void close(){} boolean authorized(){return auth&&get("needsAuth").isEmpty();}String user(){return "owner";}
+ boolean financeEnabled(){return get("finance").equals("1");}
+ void markReview(String id,String owner){put("review",id);confirmed(id,owner);}
  void bindOwner(String s){} JSONObject first(String owner){return queue.isEmpty()?null:queue.get(0);}int count(){return queue.size();}
  String get(String k){return prefs.getOrDefault(k,"");}void put(String k,String v){prefs.put(k,v);}
  void confirmed(String id,String owner){queue.removeIf(q->q.getString("id").equals(id));} }`,
+ 'app/lifeos/capture/FinanceCatalog.java':`package app.lifeos.capture; final class FinanceCatalog {static void refresh(Store store,String owner,String credentials){store.put("refreshCategories","");store.put("refreshed","1");}}`,
  'app/lifeos/capture/Api.java':`package app.lifeos.capture; import org.json.JSONObject; final class Api {
  static JSONObject lastInput=null; static int calls=0; static boolean badAck=false;static Exception error=null;
  static final class Error extends Exception {final int status;Error(int s,String m){super(m);status=s;}}
- static JSONObject call(String p,JSONObject input,String c)throws Exception {lastInput=input;calls++;if(error!=null)throw error;
+ static JSONObject call(String p,JSONObject input,String c)throws Exception {lastInput=input;calls++;
+ if(!p.equals(input.optString("flow").isEmpty()?"/api/capture/inbox":"/api/capture/finance"))throw new AssertionError("Rota incorreta");
+ if(input.optString("id").equals("archived"))return new JSONObject().put("review",true).put("id","archived");if(error!=null)throw error;
  return new JSONObject().put("saved",true).put("id",badAck?"wrong-id":input.getString("id"));} }`,
  'app/lifeos/capture/CaptureWidget.java':`package app.lifeos.capture; import android.content.Context; public class CaptureWidget {static void updateAll(Context c){}}`,
  'app/lifeos/capture/QueueTest.java':`package app.lifeos.capture;
@@ -54,6 +59,8 @@ const sources={
  static void add(String id){Store.queue.add(new JSONObject().put("id",id).put("text","captura"));}
  static Worker.Result run(){return new SyncWorker(context,new WorkerParameters()).doWork();}
  public static void main(String[]args){try{
+ check(CaptureAmount.format(123456).equals("1.234,56")&&CaptureAmount.cents("1.234,56")==123456,"valor em centavos");
+ check(CaptureAmount.format(5).equals("0,05")&&CaptureAmount.cents("")==0&&CaptureAmount.cents("99999999999999999999")>1000000000000L,"limites de valor");
  state(WorkInfo.State.ENQUEUED);SyncWorker.schedule(context);flush();check(wm.policies.isEmpty(),"não acumular trabalhos atrás do backoff");
  SyncWorker.retryNow(context);flush();check(wm.policies.equals(List.of(ExistingWorkPolicy.REPLACE)),"tentativa manual reinicia trabalho adiado");
  state(WorkInfo.State.RUNNING);SyncWorker.retryNow(context);flush();check(wm.policies.equals(List.of(ExistingWorkPolicy.APPEND_OR_REPLACE)),"preservar requisição em curso e acordar sucessor");
@@ -66,12 +73,18 @@ const sources={
  reset();add("ambiguous");Api.error=new Api.Error(409,"aguardando confirmação");check(run()==Worker.Result.RETRY&&Store.queue.size()==1,"resultado ambíguo mantém fila e tenta consultar novamente");
  reset();for(int i=0;i<12;i++)add("batch-"+i);check(run()==Worker.Result.SUCCESS&&Store.queue.size()==2,"drenar lote com limite");flush();check(!wm.policies.isEmpty(),"continuar lote restante");check(run()==Worker.Result.SUCCESS&&Store.queue.isEmpty(),"concluir fila restante");
  reset();JSONObject image=new JSONObject().put("mime","image/png").put("base64","binary-base64");Store.queue.add(new JSONObject().put("id","image-item").put("text","").put("image",image));Api.badAck=true;check(run()==Worker.Result.RETRY&&Store.queue.size()==1,"imagem sem confirmação permanece na fila");check(Api.lastInput.opt("image")==image,"worker encaminha os bytes da imagem junto do texto");Api.badAck=false;check(run()==Worker.Result.SUCCESS&&Store.queue.isEmpty(),"imagem só sai após confirmação do ID");
+ reset();Store.prefs.put("finance","1");Store.prefs.put("refreshCategories","1");
+ Store.queue.add(new JSONObject().put("id","archived").put("flow","out"));add("inbox");
+ Store.queue.add(new JSONObject().put("id","salary").put("flow","in"));
+ check(run()==Worker.Result.RETRY&&Api.calls==3&&Store.queue.isEmpty()&&"archived".equals(Store.prefs.get("review")),"revisão sem bloquear Inbox ou outra transação");
+ check(run()==Worker.Result.SUCCESS&&"1".equals(Store.prefs.get("refreshed")),"atualizar categorias após reconectar");
  reset();Store.auth=false;add("offline");check(run()==Worker.Result.SUCCESS&&Api.calls==0&&Store.queue.size()==1,"não enviar sem autorização");
  System.out.println("PASSOU: Java real do worker — backoff manual, agrupamento, corrida de término, confirmação, timeout, autorização e lotes. Simulação host; não substitui teste Android.");System.exit(0);
  }catch(Throwable e){e.printStackTrace();System.exit(1);}}
  }`
 };
 try{
+ sources['app/lifeos/capture/CaptureAmount.java']=fs.readFileSync('android-capture/app/src/main/java/app/lifeos/capture/CaptureAmount.java','utf8');
  for(const [name,code]of Object.entries(sources)){const file=path.join(temp,name);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,code);}
  const worker='app/lifeos/capture/SyncWorker.java';fs.copyFileSync(path.resolve('android-capture/app/src/main/java',worker),path.join(temp,worker));
  const bin=name=>process.env.JAVA_HOME?path.join(process.env.JAVA_HOME,'bin',name):name;

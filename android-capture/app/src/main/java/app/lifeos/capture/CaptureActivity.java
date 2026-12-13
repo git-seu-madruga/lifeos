@@ -38,6 +38,7 @@ public class CaptureActivity extends Activity {
         try{text.setText(store.get("draft"));text.restoreImage(store.draftImage());text.setSelection(text.length());}catch(Exception e){toast("Falha ao abrir o rascunho. Não desinstale o aplicativo.");}
         add(body,text,18);text.attachPreview(body);text.onImageChanged(()->{handler.removeCallbacks(saveDraft);saveDraft.run();});text.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int start,int count,int after){}public void onTextChanged(CharSequence s,int start,int before,int count){handler.removeCallbacks(saveDraft);handler.postDelayed(saveDraft,200);}public void afterTextChanged(Editable e){}});
         add(body,button("＋ Adicionar ao Inbox",true,this::capture),16);
+        add(body,button("＋ Lançamento",false,()->startActivity(new Intent(this,FinanceActivity.class))),10);
         add(body,label("Guardado no aparelho antes do envio. Você pode sair após a confirmação local.",12,Color.parseColor("#91A2BA")),10);
         account=label("",12,Color.parseColor("#91A2BA"));add(body,account,24);
         connect=button("Conectar ao LifeOS",false,this::pair);add(body,connect,12);
@@ -62,14 +63,14 @@ public class CaptureActivity extends Activity {
         CaptureWidget.updateAll(this);refresh();saving=false;toast("Guardado no aparelho. O envio continuará em segundo plano.");if(getIntent().getBooleanExtra("quick",false))finish();
     }
     private void refresh(){
-        try{int count=store.count();boolean authorized=store.authorized();status.setText(count>0?"◷ "+count+" envio(s) pendente(s)"+(authorized?"":" · conecte ao LifeOS"):authorized?"✓ Tudo sincronizado":"Conecte para enviar. Você já pode digitar.");status.setTextColor(Color.parseColor(count>0?"#FFC857":authorized?"#79D9A8":"#A8B8CE"));JSONObject u=store.userInfo();String message=count>0||!authorized?store.get("lastError"):"";String stamp=store.get(count>0?"lastAttemptAt":"lastSavedAt");String timing=stamp.isEmpty()?"":(count>0?"Última tentativa: ":"Último envio confirmado: ")+java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,java.text.DateFormat.SHORT).format(new java.util.Date(Long.parseLong(stamp)));account.setText((u.optString("email").isEmpty()?"":u.optString("email")+"\n")+timing+(message.isEmpty()?"":"\n"+message));connect.setText(authorized?"Ver dispositivos autorizados":"Conectar ao LifeOS");}
+        try{int count=store.count();boolean authorized=store.authorized();status.setText(count>0?"◷ "+count+" envio(s) pendente(s)"+(authorized?"":" · conecte ao LifeOS"):authorized?"✓ Tudo sincronizado":"Conecte para enviar. Você já pode digitar.");if(count>0&&store.review(store.user())!=null)status.setText("Abra + Lançamento para revisar a categoria pendente.");status.setTextColor(Color.parseColor(count>0?"#FFC857":authorized?"#79D9A8":"#A8B8CE"));JSONObject u=store.userInfo();String message=count>0||!authorized?store.get("lastError"):"";String stamp=store.get(count>0?"lastAttemptAt":"lastSavedAt");String timing=stamp.isEmpty()?"":(count>0?"Última tentativa: ":"Último envio confirmado: ")+java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,java.text.DateFormat.SHORT).format(new java.util.Date(Long.parseLong(stamp)));account.setText((u.optString("email").isEmpty()?"":u.optString("email")+"\n")+timing+(message.isEmpty()?"":"\n"+message));connect.setText(authorized?(store.financeEnabled()?"Ver dispositivos autorizados":"Autorizar Finanças"):"Conectar ao LifeOS");}
         catch(Exception e){status.setText("Falha no armazenamento. Não desinstale; os dados precisam ser recuperados.");}
     }
     private void pair(){
-        try{if(store.authorized()){openBrowser(BuildConfig.LIFEOS_URL+"/capture/pair");return;}}catch(Exception e){toast("Não foi possível abrir as credenciais.");return;}
+        try{if(store.financeEnabled()){openBrowser(BuildConfig.LIFEOS_URL+"/capture/pair");return;}}catch(Exception e){toast("Não foi possível abrir as credenciais.");return;}
         if(checking)return;checking=true;connect.setEnabled(false);
         network.execute(()->{try{
-            String secret=Store.secret();JSONObject result=Api.call("/api/capture/device",new JSONObject().put("action","start").put("secretHash",Store.hash(secret)).put("device",Build.MANUFACTURER+" "+Build.MODEL),null);
+            String secret=Store.secret();JSONObject result=Api.call("/api/capture/device",new JSONObject().put("action","start").put("finance",true).put("secretHash",Store.hash(secret)).put("device",Build.MANUFACTURER+" "+Build.MODEL),null);
             store.put("pending",result.getString("id")+"."+secret);store.put("pairCode",result.getString("code"));store.put("pairUrl",result.getString("url"));
             runOnUiThread(()->{if(isFinishing()||isDestroyed())return;new AlertDialog.Builder(this).setTitle("Confira o código").setMessage(result.optString("code")+"\n\nNo navegador, entre na conta autorizada e confirme o mesmo código. Depois volte ao LifeOS Captura.").setPositiveButton("Abrir autorização",(dialog,which)->openBrowser(result.optString("url"))).setNegativeButton("Depois",null).show();});
         }catch(Exception e){runOnUiThread(()->toast(e.getMessage()));}finally{runOnUiThread(()->{checking=false;connect.setEnabled(true);});}});
@@ -81,7 +82,7 @@ public class CaptureActivity extends Activity {
             if(state.equals("approved")){
                 JSONObject user=response.getJSONObject("user");
                 try{String previous=store.user();if(!previous.isEmpty()&&!previous.equals(user.getString("id"))&&(store.count()>0||(!store.get("draft").trim().isEmpty()||!store.draftImage().isEmpty())))throw new IllegalStateException("Há capturas ou rascunho de outra conta. Reconecte a conta original.");store.bindOwner(user.getString("id"));}catch(Exception mismatch){try{Api.call("/api/capture/device",new JSONObject().put("action","disconnect"),pending);}catch(Exception ignored){}store.put("pending","");throw mismatch;}
-                store.put("credentials",pending);store.put("user",user.toString());store.put("expires",String.valueOf(response.getLong("expiresAt")));store.put("needsAuth","");store.put("lastError","");store.put("pending","");SyncWorker.schedule(this);CaptureWidget.updateAll(this);runOnUiThread(()->{refresh();toast("Conectado ao Inbox de "+user.optString("email"));});
+                store.authorize(pending,user,response.getLong("expiresAt"),response.optBoolean("finance"));SyncWorker.schedule(this);CaptureWidget.updateAll(this);runOnUiThread(()->{refresh();toast("Conectado ao LifeOS de "+user.optString("email"));});
             }else if(state.equals("denied")){store.put("pending","");runOnUiThread(()->toast("Autorização recusada. Seus textos continuam no aparelho."));}
         }catch(Exception e){try{if(e instanceof Api.Error&&((Api.Error)e).status==401)store.put("pending","");store.put("lastError",e instanceof Api.Error?e.getMessage():"Confira a conexão e volte após autorizar.");}catch(Exception ignored){}}
         finally{runOnUiThread(()->{checking=false;refresh();});}});
@@ -91,7 +92,7 @@ public class CaptureActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("Desconectar captura?").setMessage("Entradas pendentes ficam no aparelho e só poderão ser enviadas ao reconectar a mesma conta.").setPositiveButton("Desconectar",(d,w)->network.execute(()->{
             try{String credentials=store.get("credentials");if(!credentials.isEmpty())Api.call("/api/capture/device",new JSONObject().put("action","disconnect"),credentials);}
             catch(Exception ignored){}
-            try{store.put("credentials","");store.put("pending","");store.put("needsAuth","1");if(store.count()==0)store.put("user","");}catch(Exception ignored){}
+            try{store.put("finance","");store.put("categories:"+store.user(),"");store.put("credentials","");store.put("pending","");store.put("needsAuth","1");if(store.count()==0)store.put("user","");}catch(Exception ignored){}
             CaptureWidget.updateAll(this);runOnUiThread(this::refresh);
         })).setNegativeButton("Cancelar",null).show();
     }

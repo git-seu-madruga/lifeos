@@ -270,7 +270,7 @@ global.fetch=async(url,options={})=>{
   await syncDelta(state,added);
   const snapshot=(await notionLib.readSnapshot()).state;
   const source=snapshot.categories.find(item=>item.name==='Consultas'),target=snapshot.categories.find(item=>item.name==='Plano de Saude');
-  const plan=before=>({...before,categories:before.categories.filter(item=>item.id!==source.id).map(item=>item.id===target.id?{...item,name:'Plano de saúde',archived:false}:item),transactions:before.transactions.map(item=>item.category===source.id?{...item,category:target.id}:item)});
+  const plan=before=>({...before,categories:before.categories.filter(item=>item.id!==source.id).map(item=>item.id===target.id?{...item,name:'Plano de saúde',archived:false,_mergedFrom:[source.id]}:item),transactions:before.transactions.map(item=>item.category===source.id?{...item,category:target.id}:item)});
   await assert.rejects(()=>syncDelta(snapshot,{...snapshot,categories:[...snapshot.categories,{id:'duplicate-plan',name:'PLANO-DE-SAÚDE!',flow:'out'}]}),/categoria equivalente/);
   await syncDelta(snapshot,{...snapshot,transactions:[...snapshot.transactions,{id:'merge-nov',name:'Novembro',category:source.id,date:'2026-11-02',amount:200,notes:''}]});
   await assert.rejects(()=>syncDelta(snapshot,plan(snapshot)),/não foram incluídos na mesclagem/);
@@ -281,6 +281,7 @@ global.fetch=async(url,options={})=>{
   assert.equal(rows.get(source.id).in_trash,false);
   await syncDelta(current,expected);
   await syncDelta(current,expected);
+  assert.equal(redisRows.get('lifeos:finance:merge:'+sources.categories.id+':'+source.id),target.id);
   state=(await notionLib.readSnapshot()).state;
   assert.equal(state.categories.find(item=>item.id===target.id).name,'Plano de saúde');
   assert.equal(state.categories.find(item=>item.id===target.id).archived,false);

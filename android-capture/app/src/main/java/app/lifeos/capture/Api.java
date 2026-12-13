@@ -8,7 +8,7 @@ import java.nio.charset.StandardCharsets;
 final class Api {
     static final class Error extends Exception { final int status;Error(int status,String message){super(message);this.status=status;} }
     static JSONObject call(String path,JSONObject input,String credentials) throws Exception {
-        if(!path.equals("/api/capture/device")&&!path.equals("/api/capture/inbox"))throw new IllegalArgumentException("Caminho inválido");
+        if(!path.equals("/api/capture/device")&&!path.equals("/api/capture/inbox")&&!path.equals("/api/capture/finance"))throw new IllegalArgumentException("Caminho inválido");
         HttpURLConnection c=(HttpURLConnection)new URL(BuildConfig.LIFEOS_URL+path).openConnection();
         c.setInstanceFollowRedirects(false);c.setConnectTimeout(15000);c.setReadTimeout(65000);c.setRequestProperty("Accept","application/json");c.setRequestProperty("User-Agent","LifeOS-Captura/"+BuildConfig.VERSION_NAME);
         if(credentials!=null&&!credentials.isEmpty())c.setRequestProperty("Authorization","Bearer "+credentials);

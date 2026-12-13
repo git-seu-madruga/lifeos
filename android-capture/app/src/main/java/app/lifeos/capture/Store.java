@@ -15,9 +15,9 @@ import javax.crypto.spec.GCMParameterSpec;
 /** App-private durable queue; payloads and credentials encrypted with Android Keystore. */
 final class Store extends SQLiteOpenHelper {
     private final SharedPreferences prefs;
-    Store(Context context) { super(context,"capture.db",null,2); prefs=context.getSharedPreferences("capture",Context.MODE_PRIVATE); }
-    public void onCreate(SQLiteDatabase db) { db.execSQL("CREATE TABLE queue (id TEXT PRIMARY KEY, payload TEXT NOT NULL, owner TEXT, created INTEGER NOT NULL, image TEXT)"); db.execSQL("CREATE TABLE draft (id INTEGER PRIMARY KEY, payload TEXT NOT NULL, image TEXT)"); }
-    public void onUpgrade(SQLiteDatabase db,int oldVersion,int newVersion) { if(oldVersion<2){db.execSQL("ALTER TABLE queue ADD COLUMN image TEXT");db.execSQL("ALTER TABLE draft ADD COLUMN image TEXT");} }
+    Store(Context context) { super(context,"capture.db",null,3); prefs=context.getSharedPreferences("capture",Context.MODE_PRIVATE); }
+    public void onCreate(SQLiteDatabase db) { db.execSQL("CREATE TABLE queue (id TEXT PRIMARY KEY, payload TEXT NOT NULL, owner TEXT, created INTEGER NOT NULL, image TEXT, finance INTEGER DEFAULT 0, review INTEGER DEFAULT 0)"); db.execSQL("CREATE TABLE draft (id INTEGER PRIMARY KEY, payload TEXT NOT NULL, image TEXT)"); }
+    public void onUpgrade(SQLiteDatabase db,int oldVersion,int newVersion) { if(oldVersion<2){db.execSQL("ALTER TABLE queue ADD COLUMN image TEXT");db.execSQL("ALTER TABLE draft ADD COLUMN image TEXT");} if(oldVersion<3){db.execSQL("ALTER TABLE queue ADD COLUMN finance INTEGER DEFAULT 0");db.execSQL("ALTER TABLE queue ADD COLUMN review INTEGER DEFAULT 0");} }
     private static synchronized SecretKey key() throws Exception {
         KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);
         if(!ks.containsAlias("lifeos-capture")) {
@@ -52,9 +52,40 @@ final class Store extends SQLiteOpenHelper {
         try(Cursor c=getReadableDatabase().rawQuery("SELECT owner FROM queue WHERE owner IS NOT NULL AND owner <> ? LIMIT 1",new String[]{id})){if(c.moveToFirst())throw new IllegalStateException("Há capturas de outra conta. Reconecte a conta original antes de enviá-las.");}
         ContentValues v=new ContentValues();v.put("owner",id);getWritableDatabase().update("queue",v,"owner IS NULL",null);
     }
+    synchronized void authorize(String credentials,JSONObject info,long expires,boolean finance) throws Exception {
+        if(!prefs.edit().putString("credentials",encrypt(credentials)).putString("user",encrypt(info.toString()))
+            .putString("expires",encrypt(String.valueOf(expires))).putString("finance",encrypt(finance?"1":""))
+            .putString("refreshCategories",encrypt(finance?"1":"")).remove("needsAuth").remove("lastError").remove("pending").commit())
+            throw new IllegalStateException("Falha ao guardar a autorização.");
+    }
+    boolean financeEnabled() throws Exception {return authorized()&&get("finance").equals("1");}
+    void enqueueFinance(JSONObject item,String owner,String replacement) throws Exception {
+        if(!owner.equals(user())||!financeEnabled())throw new IllegalStateException("Reconecte a conta original.");
+        SQLiteDatabase db=getWritableDatabase();
+        db.beginTransaction();
+        try{
+            if(replacement!=null&&db.delete("queue","id=? AND owner=? AND review=1",new String[]{replacement,owner})!=1)
+                throw new IllegalStateException("Este lançamento já foi revisado.");
+            if(count()>=500)throw new IllegalStateException("Sincronize as capturas pendentes primeiro.");
+            ContentValues v=new ContentValues();
+            v.put("id",UUID.randomUUID().toString());v.put("owner",owner);v.put("finance",1);
+            v.put("payload",encrypt(item.toString()));v.put("created",System.currentTimeMillis());
+            db.insertOrThrow("queue",null,v);
+            db.setTransactionSuccessful();
+        }finally{db.endTransaction();}
+    }
+    void markReview(String id,String owner){
+        ContentValues v=new ContentValues();v.put("review",1);
+        getWritableDatabase().update("queue",v,"finance=1 AND id=? AND owner=?",new String[]{id,owner});
+    }
+    JSONObject review(String owner) throws Exception {
+        try(Cursor c=getReadableDatabase().rawQuery("SELECT id,payload FROM queue WHERE owner=? AND review=1 ORDER BY created,id LIMIT 1",new String[]{owner})){
+            return c.moveToFirst()?new JSONObject(decrypt(c.getString(1))).put("id",c.getString(0)):null;
+        }
+    }
     JSONObject first(String owner) throws Exception {
-        try(Cursor c=getReadableDatabase().rawQuery("SELECT id,payload,image FROM queue WHERE owner = ? ORDER BY created,id LIMIT 1",new String[]{owner})){
-            if(!c.moveToFirst())return null;JSONObject item=new JSONObject().put("id",c.getString(0)).put("text",decrypt(c.getString(1)));if(!c.isNull(2))item.put("image",new JSONObject(decrypt(c.getString(2))));return item;
+        try(Cursor c=getReadableDatabase().rawQuery("SELECT id,payload,image,finance FROM queue WHERE review=0 AND owner = ? ORDER BY created,id LIMIT 1",new String[]{owner})){
+            if(!c.moveToFirst())return null;if(c.getInt(3)==1)return new JSONObject(decrypt(c.getString(1))).put("id",c.getString(0));JSONObject item=new JSONObject().put("id",c.getString(0)).put("text",decrypt(c.getString(1)));if(!c.isNull(2))item.put("image",new JSONObject(decrypt(c.getString(2))));return item;
         }
     }
     synchronized void confirmed(String id,String owner) { getWritableDatabase().delete("queue","id = ? AND owner = ?",new String[]{id,owner}); }

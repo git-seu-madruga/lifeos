@@ -29,12 +29,25 @@ public class CaptureWidget extends AppWidgetProvider {
             boolean landscape=context.getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE;
             int width=options.getInt(landscape?AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH:AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH);
             // Give the action room in a 2-column widget; restore the complete brand as it widens.
-            boolean fullBrand=width>=240;
+            boolean fullBrand=width>=390;
             SpannableString brand=new SpannableString("LifeOS");brand.setSpan(new ForegroundColorSpan(Color.parseColor("#6EA8FE")),4,6,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             view.setTextViewText(R.id.widget_brand,brand);view.setViewVisibility(R.id.widget_brand,fullBrand?View.VISIBLE:View.GONE);
             Intent capture=new Intent(context,QuickCaptureActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);
             PendingIntent action=PendingIntent.getActivity(context,0,capture,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-            view.setOnClickPendingIntent(R.id.widget_capture,action);view.setTextViewText(R.id.widget_prompt,width>=330?"＋ Capturar no Inbox":"＋ Inbox");view.setOnClickPendingIntent(R.id.widget_status,action);view.setImageViewResource(R.id.widget_status,icon);view.setContentDescription(R.id.widget_status,description);manager.updateAppWidget(id,view);
+            int flags=PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE;
+            view.setViewVisibility(R.id.widget_logo,width>=260?View.VISIBLE:View.GONE);
+            view.setTextViewText(R.id.widget_finance,width>0&&width<190?"＋ R$":"＋ Lançamento");
+            view.setContentDescription(R.id.widget_finance,"Adicionar lançamento em Finanças");
+            view.setOnClickPendingIntent(R.id.widget_prompt,action);
+            view.setOnClickPendingIntent(R.id.widget_finance,PendingIntent.getActivity(context,1,
+                new Intent(context,FinanceActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP),flags));
+            PendingIntent settings=PendingIntent.getActivity(context,2,new Intent(context,CaptureActivity.class),flags);
+            view.setOnClickPendingIntent(R.id.widget_status,settings);
+            view.setOnClickPendingIntent(R.id.widget_logo,settings);
+            view.setOnClickPendingIntent(R.id.widget_brand,settings);
+            view.setImageViewResource(R.id.widget_status,icon);
+            view.setContentDescription(R.id.widget_status,description);
+            manager.updateAppWidget(id,view);
         }
     }
 }

@@ -37,14 +37,30 @@ public class SyncWorker extends Worker {
         Context context=getApplicationContext();try(Store store=new Store(context)){
             if(!store.authorized())return Result.success();
             String owner=store.user();store.bindOwner(owner);
+            String credentials=store.get("credentials");
+            if(!owner.equals(store.user()))return Result.retry();
+            if(store.financeEnabled()&&!store.get("refreshCategories").isEmpty()){
+                try{FinanceCatalog.refresh(store,owner,credentials);}
+                catch(Exception failure){
+                    if(failure instanceof Api.Error&&((Api.Error)failure).status==401)throw failure;
+                    if(store.first(owner)==null)return Result.retry();
+                }
+            }
             for(int n=0;n<10&&!isStopped();n++){
-                JSONObject item=store.first(owner);if(item==null){store.put("lastError","");return Result.success();}
+                JSONObject item=store.first(owner);if(item==null){store.put("lastError","");return store.financeEnabled()&&!store.get("refreshCategories").isEmpty()?Result.retry():Result.success();}
                 store.put("lastAttemptAt",String.valueOf(System.currentTimeMillis()));
-                JSONObject result=Api.call("/api/capture/inbox",item,store.get("credentials"));
+                boolean finance=!item.optString("flow").isEmpty();
+                if(!credentials.equals(store.get("credentials"))||!owner.equals(store.user()))return Result.retry();
+                JSONObject result=Api.call(finance?"/api/capture/finance":"/api/capture/inbox",item,credentials);
+                if(finance&&result.optBoolean("review")&&item.getString("id").equals(result.optString("id"))){
+                    store.markReview(item.getString("id"),owner);
+                    store.put("refreshCategories","1");
+                    continue;
+                }
                 if(!result.optBoolean("saved")||!item.getString("id").equals(result.optString("id")))throw new java.io.IOException("O servidor ainda não confirmou o salvamento.");
                 store.confirmed(item.getString("id"),owner);store.put("lastError","");store.put("lastSavedAt",String.valueOf(System.currentTimeMillis()));CaptureWidget.updateAll(context);
             }
-            if(store.count()>0)schedule(context);return Result.success();
+            if(store.first(owner)!=null)schedule(context);return Result.success();
         }catch(Exception e){
             try(Store store=new Store(context)){
                 if(e instanceof Api.Error&&((Api.Error)e).status==401){store.put("needsAuth","1");store.put("lastError","Reconecte ao LifeOS para enviar as capturas pendentes.");return Result.success();}

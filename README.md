@@ -254,9 +254,13 @@ Limites: arquivos hospedados no Notion até 20 MB; não inclui todo o workspace,
 
 ## LifeOS Captura para Android
 
-O aplicativo complementar e o widget criam entradas no Inbox privado; não mostram seu conteúdo nem acessam as demais abas. A versão do projeto é 1.0.5, `versionCode` 6, Android 8.0+; a origem é fornecida por `LIFEOS_APP_URL` no ambiente de compilação ou pelo parâmetro Gradle `-PlifeosUrl`. Não há origem de instalação como padrão no código; ela é necessária para compilar e fica incluída no APK resultante, que precisa se comunicar com o servidor.
+O widget oferece **+ Inbox** e **+ Lançamento**. A versão do projeto é 1.1.0, `versionCode` 7, Android 8.0+; a origem é fornecida por `LIFEOS_APP_URL` no ambiente de compilação ou pelo parâmetro Gradle `-PlifeosUrl`. Não há origem de instalação como padrão no código; ela é necessária para compilar e fica incluída no APK resultante, que precisa se comunicar com o servidor.
 
 Faça o pareamento pelo menu do LifeOS em uma sessão Google, confira o código e autorize o aparelho. Credenciais do Captura duram até 90 dias e podem ser revogadas; não são sessões web. Sessões QR não autorizam novos aparelhos.
+
+Instale a atualização com a mesma assinatura, sem desinstalar o app. Em aparelhos já pareados, use **Autorizar Finanças** uma vez para incluir consulta de categorias e criação de lançamentos compartilhados. A autorização anterior segue restrita ao Inbox. O Captura não recebe o histórico financeiro.
+
+**+ Lançamento** inicia em Saída com a data local do dia. Selecione o tipo, a categoria, o valor em centavos e, se quiser, escreva um comentário. As categorias ficam cifradas por conta e são atualizadas ao abrir a janela e ao recuperar a conexão. O servidor valida a categoria e registra o autor e a data da gravação. Mesclagens registradas pelo LifeOS a partir desta versão redirecionam o lançamento quando o tipo é compatível. Se a categoria ficar indisponível, abra **+ Lançamento** para revisar o item pendente. O restante da fila continua normalmente.
 
 Texto e uma imagem podem ser colados no campo de captura. Links/texto e uma imagem também podem chegar pelo menu **Compartilhar** do Android. Revise e confirme: receber um compartilhamento não envia sozinho. O widget abre a janela compacta; continua sem seletor de arquivos genéricos. O suporte à colagem depende do teclado e do app de origem fornecerem a imagem, não apenas um endereço.
 

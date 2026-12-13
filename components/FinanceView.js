@@ -82,7 +82,7 @@ export default function FinanceView({categories=[],transactions=[],setFinance,co
    const flowChange=old&&old.flow!==categoryFlow?' Os lançamentos da categoria editada também mudarão de tipo.':'';
    if(!window.confirm(`Mesclar ${sources.map(item=>`“${item.name}”`).join(', ')} em “${name}”? Os lançamentos de todos os meses ficarão nessa categoria.${reactivation}${flowChange}`))return;
    setFinance(prev=>({...prev,
-    categories:prev.categories.flatMap(item=>item.id===target.id?[{...item,name,archived:false}]:mergedIds.has(item.id)?[]:[item]),
+    categories:prev.categories.flatMap(item=>item.id===target.id?[{...item,name,archived:false,_mergedFrom:[...(item._mergedFrom||[]),...sources.filter(s=>s.id!==item.id).flatMap(s=>[s.id,...(s._mergedFrom||[])])]}]:mergedIds.has(item.id)?[]:[item]),
     transactions:prev.transactions.map(item=>mergedIds.has(item.category)&&item.category!==target.id?{...item,category:target.id}:item),
    }));
    if(mergedIds.has(category))setCategory(target.id);
