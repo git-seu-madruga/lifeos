@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),swc=require('next/dist/build/swc');
 const root=path.resolve('.nutrition-test');fs.mkdirSync(path.join(root,'lib/server'),{recursive:true});
-for(const name of ['nutrition','habits','illustrations'])fs.writeFileSync(path.join(root,'lib',name+'.js'),swc.transformSync(fs.readFileSync('lib/'+name+'.js','utf8'),{jsc:{parser:{syntax:'ecmascript'},target:'es2022'},module:{type:'commonjs'}}).code);
+for(const name of ['nutrition','habits','vehicleEmojis','illustrations'])fs.writeFileSync(path.join(root,'lib',name+'.js'),swc.transformSync(fs.readFileSync('lib/'+name+'.js','utf8'),{jsc:{parser:{syntax:'ecmascript'},target:'es2022'},module:{type:'commonjs'}}).code);
 fs.writeFileSync(path.join(root,'lib/server/foodSearch.js'),swc.transformSync(fs.readFileSync('lib/server/foodSearch.js','utf8'),{jsc:{parser:{syntax:'ecmascript'},target:'es2022'},module:{type:'commonjs'}}).code);
 let count=0,fetches=0;const cache=new Map();
 class AppError extends Error{constructor(message,status=422){super(message);this.status=status;}}

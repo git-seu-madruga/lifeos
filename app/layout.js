@@ -1,4 +1,5 @@
 import "./globals.css";
+import VehiclePaints from "../components/VehiclePaints";
 import PwaProvider from "../components/PwaProvider";
 
 export const metadata = {
@@ -14,7 +15,7 @@ export const viewport = { width: "device-width", initialScale: 1, viewportFit: "
 export default function RootLayout({ children }) {
   return (
     <html lang="pt-BR">
-      <body><PwaProvider>{children}</PwaProvider></body>
+      <body><VehiclePaints/><PwaProvider>{children}</PwaProvider></body>
     </html>
   );
 }

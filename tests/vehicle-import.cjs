@@ -1,6 +1,6 @@
 const fs=require('fs'),path=require('path'),assert=require('node:assert/strict'),swc=require('next/dist/build/swc');
 const root=path.resolve('.vehicle-import-test');fs.mkdirSync(path.join(root,'lib'),{recursive:true});
-for(const name of ['vehicles','vehicleImport','vehicleImportRunner'])fs.writeFileSync(path.join(root,'lib',name+'.js'),swc.transformSync(fs.readFileSync('lib/'+name+'.js','utf8'),{jsc:{parser:{syntax:'ecmascript'},target:'es2022'},module:{type:'commonjs'}}).code);
+for(const name of ['vehicleEmojis','vehicles','vehicleImport','vehicleImportRunner'])fs.writeFileSync(path.join(root,'lib',name+'.js'),swc.transformSync(fs.readFileSync('lib/'+name+'.js','utf8'),{jsc:{parser:{syntax:'ecmascript'},target:'es2022'},module:{type:'commonjs'}}).code);
 if(!globalThis.crypto)globalThis.crypto=require('node:crypto').webcrypto;
 (async()=>{try{
  const lib=require(path.join(root,'lib/vehicles')),csv=require(path.join(root,'lib/vehicleImport')),runner=require(path.join(root,'lib/vehicleImportRunner'));

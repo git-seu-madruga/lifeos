@@ -1902,6 +1902,31 @@
       "path": "assets/Tooth/3D/tooth_3d.png",
       "file": "tooth.webp",
       "revision": "1ffb34c752ecf5d402f04cfb4b392c77f57c54bc"
+    },
+    {
+      "id": "art-motor-scooter",
+      "path": "assets/Motor scooter/3D/motor_scooter_3d.png",
+      "file": "motor-scooter.webp"
+    },
+    {
+      "id": "art-oncoming-automobile",
+      "path": "assets/Oncoming automobile/3D/oncoming_automobile_3d.png",
+      "file": "oncoming-automobile.webp"
+    },
+    {
+      "id": "art-pickup-truck",
+      "path": "assets/Pickup truck/3D/pickup_truck_3d.png",
+      "file": "pickup-truck.webp"
+    },
+    {
+      "id": "art-racing-car",
+      "path": "assets/Racing car/3D/racing_car_3d.png",
+      "file": "racing-car.webp"
+    },
+    {
+      "id": "art-sport-utility-vehicle",
+      "path": "assets/Sport utility vehicle/3D/sport_utility_vehicle_3d.png",
+      "file": "sport-utility-vehicle.webp"
     }
   ]
 }

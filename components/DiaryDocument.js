@@ -17,7 +17,7 @@ export default function DiaryDocument({doc,attachments=[],kind='diary'}){
    }
    return <React.Fragment key={key}>{text}</React.Fragment>;
   }
-  if(node.type==='ideaEmoji'){const art=illustrationById(node.attrs?.id);return art?<img className="sd-inline-emoji" key={key} src={art.src} alt={art.label} title={art.label} width="28" height="28" loading="lazy"/>:null;}
+  if(node.type==='ideaEmoji'){const art=illustrationById(node.attrs?.id);return art?<img className="sd-inline-emoji" key={key} src={art.src} style={{filter:art.filter}} alt={art.label} title={art.label} width="28" height="28" loading="lazy"/>:null;}
   if(node.type==='ideaImage'){
    const url=fileUrl(attachments.find(a=>a.name===node.attrs?.attachmentId),kind);
    return url?<figure className="sd-inline-image" key={key}><a href={url} target="_blank" rel="noopener noreferrer"><img src={url} alt={node.attrs?.alt||(kind==='recados'?'Imagem do recado':kind==='diary'?'Imagem do Diário':'Imagem da descrição')} loading="lazy"/></a>{node.attrs?.alt&&<figcaption>{node.attrs.alt}</figcaption>}</figure>:null;

@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),swc=require('next/dist/build/swc'),React=require('react');
 const root=fs.mkdtempSync(path.join(process.cwd(),'.date-rollover-test-')),old={useState:React.useState,useEffect:React.useEffect,useRef:React.useRef,Date:global.Date,window:global.window,document:global.document,setInterval:global.setInterval,clearInterval:global.clearInterval};
-for(const file of ['useDateRollover','habits','illustrations'])fs.writeFileSync(path.join(root,file+'.js'),swc.transformSync(fs.readFileSync('lib/'+file+'.js','utf8'),{jsc:{parser:{syntax:'ecmascript'},target:'es2022'},module:{type:'commonjs'}}).code);
+for(const file of ['useDateRollover','habits','vehicleEmojis','illustrations'])fs.writeFileSync(path.join(root,file+'.js'),swc.transformSync(fs.readFileSync('lib/'+file+'.js','utf8'),{jsc:{parser:{syntax:'ecmascript'},target:'es2022'},module:{type:'commonjs'}}).code);
 let now=Date.parse('2026-12-31T23:59:00Z'),states=[],refs=[],effects=[],pending=[],index=0,rindex=0,eindex=0,dirty=false,blocked=false,value,choose,currentDefault;const intervals=new Map();let intervalId=0;
 global.Date=class extends old.Date{constructor(...args){super(...(args.length?args:[now]));}static now(){return now;}};
 global.window=new EventTarget();global.document=new EventTarget();document.hidden=false;

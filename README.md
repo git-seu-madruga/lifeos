@@ -206,6 +206,8 @@ O servidor registra autoria a partir da sessão autenticada. `LifeOS Inserido po
 
 ### Veículos
 
+O tipo escolhido limita os emojis a cinco modelos de carro ou dois de moto. Cada modelo oferece dez cores com prévia. O campo `data.icon` guarda o identificador da opção no catálogo. Cadastros anteriores usam modelo e cor como referência sem regravação em massa.
+
 Garagem, categorias e lançamentos são compartilhados. Abastecimentos e despesas têm fluxos separados. A quilometragem atual para alertas considera o maior valor válido do cadastro e dos lançamentos, inclusive abastecimentos e manutenções. O servidor impede odômetros incoerentes por data.
 
 Abastecimentos admitem mistura de combustíveis em até vinte linhas, com uma data/km e uma condição de tanque para a parada. Cada linha aceita litros, valor total e preço por litro: preencha dois para calcular o terceiro em tempo real. Os dois últimos campos editados manualmente prevalecem; formatação ao sair do campo não muda essa prioridade. Litros e preço por litro têm até três casas; total é arredondado para centavos. O preço informado é auxiliar do formulário: registros existentes, tabelas e consumo continuam usando litros e total, com preço derivado dessa relação. Pequenas diferenças no preço por litro podem decorrer do arredondamento. Preço/litro é a média ponderada da parada. O primeiro tanque cheio estabelece referência; parciais se acumulam até o próximo cheio. Consumo geral é distância total por litros dos intervalos válidos. Marcar uma lacuna interrompe o intervalo incompleto sem apagar gastos ou histórico.
@@ -232,7 +234,7 @@ Importação CSV fica no painel de Veículos: baixe o modelo do tipo desejado, s
 
 Uploads comuns têm limite de 4 MB por arquivo e 100 anexos por entrada. No editor rico, JPEG/PNG/WebP são reduzidos localmente para até 1.600 px; originais para processamento podem ter até 20 MB. GIF mantém animação e precisa ter até 4 MB. O documento guarda nomes estáveis dos anexos, não URLs temporárias. URLs assinadas são renovadas pelo fluxo autenticado. Abrir uma aba não exige baixar todos os arquivos originais de todas as áreas; imagens visíveis e miniaturas podem gerar requisições.
 
-O catálogo compartilhado tem 359 Fluent Emoji 3D e 17 ilustrações próprias de impressão 3D, incluindo oito cores de filamento. Busca e temas são locais; alimentação filtra o subconjunto de alimentos. Os SVGs Flat de veículos permanecem separados. Não há geração de imagens em tempo de execução nem carregamento adicional do catálogo somente ao abrir o seletor além do comportamento atual do código.
+O catálogo compartilhado tem 464 opções. São 364 imagens Fluent Emoji 3D, 17 ilustrações próprias de impressão 3D, 20 de animais e 63 variações de pintura de veículos. As cores adicionais são aplicadas pelo LifeOS com filtros SVG locais. A busca funciona por modelo e cor. O seletor de alimentos continua restrito à alimentação.
 
 Licenças e procedência ficam nas pastas dos assets em `public/emoji/`; preserve-as. As ilustrações próprias são independentes da Microsoft. A fonte nutricional TACO está documentada em `lib/data/TACO-FONTE.md`; imagens e dados externos não devem ser confundidos com arquivos hospedados no Notion. Prévia de site e fotos externas não equivalem a uma cópia do site no backup.
 

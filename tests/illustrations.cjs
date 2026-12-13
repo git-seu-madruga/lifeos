@@ -3,8 +3,17 @@ const root=fs.mkdtempSync(path.join(process.cwd(),'.illustrations-test-'));
 try{
  for(const folder of ['lib','components']){fs.mkdirSync(path.join(root,folder));for(const file of fs.readdirSync(folder)){if(!file.endsWith('.js'))continue;fs.writeFileSync(path.join(root,folder,file),swc.transformSync(fs.readFileSync(path.join(folder,file),'utf8'),{jsc:{parser:{syntax:'ecmascript',jsx:true},transform:{react:{runtime:'automatic'}},target:'es2022'},module:{type:'commonjs'}}).code);}}
  const art=require(path.join(root,'lib/illustrations')),ideas=require(path.join(root,'lib/someday')),foods=require(path.join(root,'lib/nutrition')),habits=require(path.join(root,'lib/habits'));
- assert.equal(art.ILLUSTRATIONS.length,396);assert.equal(new Set(art.ILLUSTRATIONS.map(x=>x.id)).size,396);
- assert.equal(ideas.IDEA_ICONS.length,406);assert.equal(foods.FOOD_ICONS.length,122);assert.equal(habits.HABIT_ICONS.length,412);
+ assert.equal(art.ILLUSTRATIONS.length,464);assert.equal(new Set(art.ILLUSTRATIONS.map(x=>x.id)).size,464);
+ assert.equal(ideas.IDEA_ICONS.length,474);assert.equal(foods.FOOD_ICONS.length,122);assert.equal(habits.HABIT_ICONS.length,480);
+ const garage=art.ILLUSTRATIONS.filter(a=>a.shape?.kind);
+ assert.equal(garage.length,70);
+ assert.equal(new Set(garage.map(a=>a.src)).size,7);
+ assert.equal(art.filterIllustrations(garage,'moto preta').length,2);
+ assert.equal(art.filterIllustrations(garage,'carro azul').length,5);
+ assert.equal(art.filterIllustrations(garage,'picape laranja')[0].id,'art-pickup-truck-orange');
+ assert.equal(art.filterIllustrations(garage,'scooter prata')[0].id,'art-motor-scooter-silver');
+ const defs=renderToStaticMarkup(React.createElement(require(path.join(root,'components/VehiclePaints')).default));
+ for(const icon of garage.filter(i=>i.filter))assert.ok(defs.includes('id="'+icon.filter.slice(5,-1)+'"'));
  for(const item of art.ILLUSTRATIONS){assert.ok(item.label);assert.ok(art.ILLUSTRATION_CATEGORIES.some(c=>c.id===item.category));const b=fs.readFileSync('public'+item.src);assert.equal(b.subarray(0,4).toString(),'RIFF');assert.equal(b.subarray(8,12).toString(),'WEBP');assert.ok(ideas.IDEA_ICONS.includes(item.id));assert.ok(habits.HABIT_ICONS.some(([id])=>id===item.id));const area=ideas.makeArea('Área de teste',item.id);assert.equal(ideas.validateSomeday(area),'');assert.equal(habits.validHabit({name:'Teste',icon:item.id,context:'personal',color:'blue',start:habits.habitToday()}),'');}
  assert.ok(art.filterIllustrations(art.ILLUSTRATIONS,'AVIAO').some(x=>x.id==='art-airplane'));assert.ok(art.filterIllustrations(art.ILLUSTRATIONS,'video games').some(x=>x.id==='art-video-game'));assert.ok(art.filterIllustrations(art.ILLUSTRATIONS,'esportes').some(x=>x.id==='art-tennis'));assert.equal(art.filterIllustrations(art.ILLUSTRATIONS,'morango','travel').length,0);assert.equal(art.filterIllustrations(art.ILLUSTRATIONS,'inexistente').length,0);
  for(const item of art.FOOD_ILLUSTRATIONS){const f=foods.normalizeFood({id:'test',name:item.label,kcal100:100,unit:'g',icon:item.id});assert.equal(f.icon,item.id);assert.ok(foods.validFood(f));}

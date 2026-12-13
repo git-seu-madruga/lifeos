@@ -8,7 +8,7 @@ export default function IllustrationPicker({value,ids,labels={},kind='idea',onCh
  const choices=ids.map(id=>{const art=illustrationById(id);return art||{id,label:labels[id]||id,category:'original',keywords:labels[id]||id,src:kind==='habit'?'':`/emoji/${kind==='food'?'fluent-food':'fluent-ideas'}/${id}.png`};});
  const categories=[{id:'original',label:'Clássicos'},...ILLUSTRATION_CATEGORIES].filter(c=>choices.some(item=>item.category===c.id));
  const visible=filterIllustrations(choices,query,category),selected=choices.find(item=>item.id===value);
- const art=(item,size)=>item.src?<img src={item.src} width={size} height={size} alt="" loading="lazy" draggable={false}/>:<HabitIcon id={item.id} size={size}/>;
+ const art=(item,size)=>item.src?<img src={item.src} style={{filter:item.filter}} width={size} height={size} alt="" loading="lazy" draggable={false}/>:<HabitIcon id={item.id} size={size}/>;
  return <div className="illustration-picker">
   <div className="illustration-controls"><label htmlFor={uid+'-query'}>Buscar ilustração<input id={uid+'-query'} type="search" className="search" placeholder="Ex.: viagem, videogame, morango…" value={query} onChange={e=>setQuery(e.target.value)}/></label><label htmlFor={uid+'-category'}>Tema<select id={uid+'-category'} className="search" value={category} onChange={e=>setCategory(e.target.value)}><option value="all">Todos os temas</option>{categories.map(c=><option key={c.id} value={c.id}>{c.label}</option>)}</select></label></div>
   <div className="illustration-selection">{selected&&<span>{art(selected,27)}<span>Selecionado: <strong>{selected.label}</strong></span></span>}<small role="status">{visible.length} opções</small></div>
