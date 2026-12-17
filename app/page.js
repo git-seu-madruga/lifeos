@@ -324,7 +324,7 @@ export default function Home() {
               className={"tab" + (t.id === tabId ? " on" : "") + (dragged === t.id ? " dragging" : "") + (touchReorder&&reorderSource===t.id?" reorder-selected":"")}
               draggable={!touchMode&&!touchReorder&&!!orderPreference.value&&!orderPreference.saving}
               data-tab-id={t.id} data-romantic={t.id==='recados'||undefined}
-              aria-label={t.label+(['compras','financas','aniversarios','veiculos'].includes(t.id)?", compartilhado":"")+(t.id==='aniversarios'&&birthdayNotice?", há aniversários nos próximos 7 dias":"")+(t.id==='tarefas'&&followupNotice?", há follow-ups para hoje ou atrasados":"")+(t.id==='veiculos'&&vehicleNotice?", há manutenções próximas ou vencidas":"")}
+              aria-label={t.label+(['compras','financas','aniversarios','veiculos'].includes(t.id)?", compartilhado":"")+(t.id==='aniversarios'&&birthdayNotice?", há aniversários nos próximos 7 dias":"")+(t.id==='tarefas'&&followupNotice?", há cobranças para hoje ou atrasadas":"")+(t.id==='veiculos'&&vehicleNotice?", há manutenções próximas ou vencidas":"")}
               title={t.label+" · "+(touchMode?"Deslize para ver as abas · Use Ordenar abas para reorganizar":"Arraste para reordenar · Alt + seta também move")}
               onDragStart={e=>{draggedTab.current=t.id;setDragged(t.id);e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',t.id);}}
               onDragOver={e=>{if(draggedTab.current){e.preventDefault();e.dataTransfer.dropEffect='move';}}}

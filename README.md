@@ -153,6 +153,8 @@ Novas entradas focam o título; um rascunho intocado é descartado ao fechar. Pr
 
 O cadeado azul protege a tarefa contra edição acidental. Ambos os usuários autorizados de uma tarefa compartilhada podem bloquear/desbloquear, independentemente do responsável; a mudança vale para ambos. Bloqueio impede também anexos, exclusão, check de follow-up e operações de projeto que precisem alterar a tarefa. Datas e alertas continuam sendo calculados.
 
+O ícone de Tarefas fica dourado quando uma tarefa em **On hold / Follow-up** tem **Cobrar em** para hoje ou em atraso. Em acompanhamentos programados vale a próxima consulta. Prazos comuns e tarefas de projetos pausados ficam fora do aviso.
+
 Ative **Acompanhamento programado** abaixo dos campos comuns para transformar a tarefa em follow-up. Ela permanece em **On hold / Follow-up**, inclusive quando ligada a um projeto. O prazo comum é informativo para o acompanhamento; não há encerramento automático, histórico próprio, comentários separados ou comandos de pausa/retomada.
 
 A próxima consulta usa a mesma apresentação dos prazos das tarefas comuns: Hoje, Amanhã, nome do dia da semana de dois a sete dias à frente e DD/MM após sete dias. Datas vencidas mostram os dias de atraso.

@@ -49,6 +49,24 @@ try{
  let many=base('2025-01-01',{every:1});for(let i=0;i<205;i++)many=f.completeFollowup(many,many.recurrence.next);assert.ok(!('history' in many.recurrence));assert.ok(!('total' in many.recurrence));assert.equal(f.validateFollowup(many),'');
  assert.ok(f.validateFollowup({...done,recurrence:{...done.recurrence,lastCheck:{...done.recurrence.lastCheck,note:'Not allowed'}}}));
  assert.equal(f.hasFollowupNotice([{...task,project:'p'}],[{id:'p',status:'paused'}],'2026-10-30'),false);assert.equal(f.hasFollowupNotice([{...task,project:'p'}],[{id:'p',status:'active'}],'2026-10-30'),true);assert.equal(f.taskVisibleOutsideProject(ordinary,[]),true);
+ // The tab considers the charge date for all hold tasks, never the general deadline.
+ const notice=(item,day='2026-10-30')=>f.hasFollowupNotice([item],[],day);
+ assert.equal(notice(ordinary),true);
+ assert.equal(notice(ordinary,'2026-10-31'),true);
+ assert.equal(notice(ordinary,'2026-10-29'),false);
+ for(const followUp of [null,undefined,'','2026-02-30','2026-10-31']){
+  assert.equal(notice({...ordinary,followUp,due:'2026-10-29'}),false);
+ }
+ for(const status of ['todo','doing','done']){
+  for(const due of ['2026-10-29','2026-10-30'])assert.equal(notice({...ordinary,status,due}),false);
+  assert.equal(notice({...task,status}),false);
+ }
+ assert.equal(notice({...ordinary,_untouchedDraft:true}),false);
+ assert.equal(f.hasFollowupNotice([{...ordinary,project:'p'}],[{id:'p',status:'paused'}],'2026-10-30'),false);
+ assert.equal(notice({...base('2026-10-31'),followUp:'2026-10-29'}),false);
+ assert.equal(notice({...base('2026-10-29'),followUp:'2026-10-31'}),true);
+ assert.equal(notice({...task,recurrence:{...task.recurrence,state:'ended'}}),false);
+ assert.equal(f.followupDue(ordinary,'2026-10-30'),false,'One-off reminders do not activate recurring actions');
  // Shared date presentation, including the seven-day boundary and year rollover.
  for(const [next,text,tone] of [
   ['2026-11-13','1d atrasada','late'],['2026-11-14','Hoje','today'],
