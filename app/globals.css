@@ -823,8 +823,9 @@ body[data-qr-locked=true]>:not(.qr-lock-screen){visibility:hidden!important;poin
 
 .tabs.reordering .tab.reorder-selected{border-color:#94bdff;background:#234e86;box-shadow:inset 0 0 0 1px #94bdff;color:#fff}
 
-/* Birthday reminder colors only the tab icon, preserving its shape and spacing. */
-.tabs .tab-icon.birthday-notice,.tabs .tab-icon.vehicle-notice,.tabs .tab-icon.followup-notice{color:#ffc857;filter:drop-shadow(0 0 4px #ffc85740)}
+.tabs .tab[data-notice]{--notice-gold:#ffc857}
+.tabs .tab[data-notice]>.tab-icon{color:var(--notice-gold);filter:drop-shadow(0 0 4px #ffc85740)}
+.tabs .tab.on[data-notice]{color:var(--notice-gold);border-bottom-color:currentColor}
 
 
 
