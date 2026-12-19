@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState,createContext,useContext} from 'react';
 import {useEditor,EditorContent,NodeViewWrapper,ReactNodeViewRenderer} from '@tiptap/react';
 import {Node,mergeAttributes} from '@tiptap/core';
+import {TaskList,TaskItem} from '@tiptap/extension-list';
 import StarterKit from '@tiptap/starter-kit';
 import FileHandler from '@tiptap/extension-file-handler';
 import {api} from '../lib/api';
@@ -49,6 +50,7 @@ export default function IdeaEditor({doc,attachments,onChange,onImage,onBusy,onEr
   editable:!disabled,
   autofocus:autoFocus?'end':false,
   extensions:[
+   TaskList,TaskItem.configure({nested:true,a11y:{checkboxLabel:node=>node.textContent.trim()||'Item da lista'}}),
    richTableKit,richTableGuard(message=>latest.current.onError?.(message)),
    Node.create({name:'ideaEmoji',group:'inline',inline:true,atom:true,addAttributes(){return {id:{default:''}};},parseHTML(){return [{tag:'img[data-lifeos-emoji]',getAttrs:el=>({id:el.getAttribute('data-lifeos-emoji')})}];},renderHTML({node}){const art=illustrationById(node.attrs.id);return ['img',{'data-lifeos-emoji':art?.id||'',class:'sd-inline-emoji',style:art?.filter?'filter:'+art.filter:null,src:art?.src||'',alt:art?.label||'Emoji',title:art?.label||'Emoji',width:28,height:28}];}}),
    StarterKit.configure({heading:{levels:[2,3]},codeBlock:false,code:false,link:{openOnClick:true,protocols:['https'],defaultProtocol:'https',isAllowedUri:url=>!!safeIdeaUrl(url),HTMLAttributes:{target:'_blank',rel:'noopener noreferrer'}},trailingNode:false}),
@@ -70,6 +72,7 @@ export default function IdeaEditor({doc,attachments,onChange,onImage,onBusy,onEr
    const text=event.clipboardData?.getData('text/plain').trim();if(text&&safeIdeaUrl(text)){event.preventDefault();if(!editorRef.current)return false;preview(editorRef.current,text);return true;}return false;
   }},
   onUpdate:({editor})=>latest.current.onChange(editor.getJSON()),
+  onTransaction:({transaction})=>{if(transaction.storedMarksSet)setRevision(n=>n+1);},
   onSelectionUpdate:()=>setRevision(n=>n+1),
  });
  editorRef.current=editor;
@@ -81,6 +84,8 @@ export default function IdeaEditor({doc,attachments,onChange,onImage,onBusy,onEr
  return <div className="sd-editor">
   <div className="sd-editor-tools" role="toolbar" aria-label="Formatação das anotações">
    {tool('Negrito',()=>editor.chain().focus().toggleBold().run(),editor.isActive('bold'))}{tool('Itálico',()=>editor.chain().focus().toggleItalic().run(),editor.isActive('italic'))}
+   {tool('Tachado',()=>editor.chain().focus().toggleStrike().run(),editor.isActive('strike'))}
+   {tool('Checklist',()=>editor.chain().focus().toggleTaskList().run(),editor.isActive('taskList'))}
    {tool('Lista',()=>editor.chain().focus().toggleBulletList().run(),editor.isActive('bulletList'))}{tool('Título',()=>editor.chain().focus().toggleHeading({level:2}).run(),editor.isActive('heading'))}
    {tool('Imagem',()=>input.current.click())}{tool('Link',()=>{const url=window.prompt('Cole um endereço HTTPS para adicionar a prévia:');if(url&&!safeIdeaUrl(url))latest.current.onError('Use um endereço HTTPS válido.');else if(url)preview(editor,url);})}
    <button type="button" disabled={disabled} aria-expanded={tableOpen} onMouseDown={e=>e.preventDefault()} onClick={()=>setTableOpen(open=>!open)}>Tabela</button>

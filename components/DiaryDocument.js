@@ -26,6 +26,11 @@ export default function DiaryDocument({doc,attachments=[],kind='diary'}){
    const a=node.attrs||{},url=safeIdeaUrl(a.url);if(!url)return null;
    return <div className="sd-bookmark" key={key}><a href={url} target="_blank" rel="noopener noreferrer">{safeIdeaUrl(a.image)&&<img src={'/api/notion/link-preview?image='+encodeURIComponent(a.image)} alt="" loading="lazy"/>}<span><strong>{a.title||url}</strong>{a.description&&<small>{a.description}</small>}<em>{new URL(url).hostname}</em></span></a></div>;
   }
+  if(node.type==='taskList')return <ul key={key} data-type="taskList">{children}</ul>;
+  if(node.type==='taskItem')return <li key={key} data-checked={node.attrs.checked}>
+   <label><input type="checkbox" aria-label="Item da lista" checked={node.attrs.checked} disabled/></label>
+   <div>{children}</div>
+  </li>;
   if(node.type==='table'){const columns=(node.content?.[0]?.content||[]).reduce((sum,cell)=>sum+(Number.isInteger(cell.attrs?.colspan)&&cell.attrs.colspan>0&&cell.attrs.colspan<=12?cell.attrs.colspan:1),0);return <div className="tableWrapper" key={key}><table className="lifeos-rich-table" style={{minWidth:Math.max(280,Math.min(columns,12)*80)}}><tbody>{children}</tbody></table></div>;}
   if(node.type==='tableRow')return <tr key={key}>{children}</tr>;
   if(node.type==='tableCell'||node.type==='tableHeader'){

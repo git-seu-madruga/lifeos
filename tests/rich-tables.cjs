@@ -50,5 +50,44 @@ try{
  const area=sd.makeArea('Receitas'),idea=sd.makeIdea(area);idea.name='Receita';idea.data.doc=doc;assert.equal(sd.validateSomeday(idea),'');
  const category=reference.makeReferenceCategory('Receitas'),material=reference.makeReferenceMaterial(category);material.name='Receita';material.data.doc=doc;assert.equal(reference.validateReference(material),'');
  const base={projects:[],tasks:[],diary:[],inbox:[],reference:[category,material]},next=structuredClone(base);next.reference[1].data.doc.content[1].content[2].content[1].content[0].content[0].marks=[{type:'bold'}];assert.equal(diff.diffState(base,next).reference.upserts.length,1,'Table formatting remains an incremental document update');
+ // Test the same Tiptap schema used by all rich fields.
+ const {TaskList,TaskItem}=require('@tiptap/extension-list');
+ const checklist=new Editor({element:null,extensions:[StarterKit.configure({trailingNode:false}),TaskList,TaskItem.configure({nested:true}),table.richTableKit],
+  content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Farinha'}]}]}});
+ checklist.commands.selectAll();
+ assert.ok(checklist.commands.toggleStrike());
+ assert.ok(checklist.commands.toggleTaskList());
+ const saved=checklist.getJSON(),list=saved.content[0],first=list.content[0];
+ assert.equal(first.attrs.checked,false);
+ assert.equal(first.content[0].content[0].marks[0].type,'strike');
+ first.attrs.checked=true;
+ list.content.push({type:'taskItem',attrs:{checked:false},content:[{type:'paragraph',content:[{type:'text',text:'Ovos'}]}]});
+ checklist.commands.setContent(JSON.parse(JSON.stringify(saved)));
+ const reopened=checklist.getJSON();
+ assert.equal(sd.ideaText(reopened),'[x] Farinha\n[ ] Ovos');
+ assert.equal(sd.validateIdeaDoc(reopened),'');
+ const reading=renderToStaticMarkup(React.createElement(require(path.join(folder,'components/DiaryDocument')).default,{doc:reopened}));
+ assert.match(reading,/<s>Farinha<\/s>/);
+ assert.equal((reading.match(/type="checkbox"/g)||[]).length,2);
+ assert.equal((reading.match(/disabled=""/g)||[]).length,2);
+ assert.equal((reading.match(/ checked=""/g)||[]).length,1);
+ const withList=structuredClone(doc);
+ withList.content[1].content[1].content[0].content=[list];
+ assert.equal(sd.validateIdeaDoc(withList),'');
+ for(const mutate of [l=>l.content[0].attrs.checked='false',l=>l.content[0].attrs.style='bad',l=>l.content=[],l=>l.content[0].type='paragraph',l=>l.content[0].content=[]]){
+  const invalid=structuredClone(saved);
+  mutate(invalid.content[0]);assert.ok(sd.validateIdeaDoc(invalid));
+ }
+ assert.ok(sd.validateIdeaDoc({type:'doc',content:[first]}));
+ for(const kind of ['tasks','projects']){
+  const record=planning.setPlanningDocument({id:'item',attachments:[]},kind,reopened);
+  assert.equal(planning.validatePlanningDocument(record,kind),'');
+ }
+ assert.equal(diary.validateDiary({id:'day',date:'2026-11-16',doc:reopened,text:sd.ideaText(reopened),attachments:[]}),'');
+ idea.data.doc=reopened;material.data.doc=reopened;
+ assert.equal(sd.validateSomeday(idea),'');assert.equal(reference.validateReference(material),'');
+ const edited=structuredClone(base);edited.reference[1].data.doc.content[0].content[0].attrs.checked=false;
+ assert.equal(diff.diffState(base,edited).reference.upserts.length,1);
+ checklist.destroy();
  console.log('PASSOU: comandos reais de tabelas/mesclagem/separação, limites, validação segura, renderização bloqueada, projeção pesquisável e compatibilidade com todas as áreas ricas.');
 }finally{fs.rmSync(folder,{recursive:true,force:true});}

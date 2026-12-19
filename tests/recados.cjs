@@ -12,6 +12,7 @@ const api=require(path.join(root,'lib/server/recados'));
  const today=dates.recadoToday();await assert.rejects(()=>api.sendRecado(a,{date:'2000-01-01',text:'Oi'}),e=>e.status===409);await assert.rejects(()=>api.sendRecado(a,{date:today,text:' '}));
  const proof=auth.seal({user:b.id,uploadId:'upload',kind:'recados-image',exp:Date.now()+10000});await assert.rejects(()=>api.sendRecado(a,{date:today,text:'Oi',attachment:{name:'other.webp',uploadId:'upload',uploadProof:proof}}),e=>e.status===403);
  const richDoc={type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Bom dia ',marks:[{type:'bold'}]},{type:'ideaEmoji',attrs:{id:'art-3d-filament-blue'}}]},{type:'ideaImage',attrs:{attachmentId:'foto.webp',alt:'Imagem colada'}}]};
+ richDoc.content.push({type:'taskList',content:[{type:'taskItem',attrs:{checked:true},content:[{type:'paragraph',content:[{type:'text',text:'Conferido',marks:[{type:'strike'}]}]}]}]});
  const domain=require(path.join(root,'lib/someday'));const mine=auth.seal({user:a.id,uploadId:'mine',kind:'recados-image',exp:Date.now()+10000}),image={name:'foto.webp',uploadId:'mine',uploadProof:mine};
  await assert.rejects(()=>api.sendRecado(a,{date:today,text:'não corresponde',doc:richDoc,attachments:[image]}),/não corresponde/);
  const badDoc=structuredClone(richDoc);badDoc.content[0].content[1].attrs.id='../../evil';await assert.rejects(()=>api.sendRecado(a,{date:today,text:'Oi',doc:badDoc,attachments:[image]}),/Emoji inválido/);

@@ -1005,3 +1005,14 @@ body[data-qr-locked=true]>:not(.qr-lock-screen){visibility:hidden!important;poin
 .well-histogram-scroll svg [role="button"] { cursor: pointer; }
 .well-histogram-scroll svg [role="button"]:focus-visible .well-histogram-target,
 .well-histogram-scroll svg [aria-pressed="true"] .well-histogram-target { fill: #ffffff18; }
+
+/* Checklists in the shared editor and read-only documents. */
+.sd-prose ul[data-type="taskList"]{list-style:none;padding-left:0;margin:8px 0}
+.sd-prose ul[data-type="taskList"]>li{display:flex;align-items:flex-start;gap:6px;margin:3px 0}
+.sd-prose ul[data-type="taskList"]>li>label{display:flex;align-items:center;justify-content:center;flex:0 0 26px;min-height:1.75em;padding:0;margin:0;user-select:none}
+.sd-prose ul[data-type="taskList"] input[type="checkbox"]{width:17px;height:17px;padding:0;margin:0;accent-color:var(--blue);flex:none}
+.sd-prose[contenteditable="true"] ul[data-type="taskList"] :is(label,input){cursor:pointer}
+.sd-prose ul[data-type="taskList"]>li>div{flex:1;min-width:0}
+.sd-prose ul[data-type="taskList"]>li>div>p{margin:0}
+.sd-editor-tools button[aria-label="Tachado"]{text-decoration:line-through}
+.sd-editor-tools button[aria-label="Checklist"]::before{content:"☑";margin-right:4px}
