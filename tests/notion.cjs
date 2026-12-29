@@ -1,5 +1,8 @@
 // Contratos da integração, sem acessar o workspace real.
 const fs=require('fs'),path=require('path'),assert=require('node:assert/strict'),{randomUUID}=require('node:crypto');
+require('node:dns/promises').lookup=async()=>[{address:'8.8.8.8',family:4}];
+const uploadedBytes=new Map();
+let failRead=false,corruptCopy=false;
 const recipeTable=require('./recipe-table.cjs');
 const root=process.cwd(),temp=path.join(root,'.test-build');
 const swc=require('next/dist/build/swc');
@@ -51,12 +54,17 @@ const kindBySource=id=>Object.keys(sourceIds).find(kind=>sourceIds[kind]===id);
 function normalizeProperties(kind,properties) {
  return Object.fromEntries(Object.entries(properties).map(([name,value])=>{
   const type=sources[kind].properties[name].type;
-  if(type==='files')value={files:value.files.map(file=>file.type==='file_upload'?{name:file.name,type:'file',file:{url:`https://files.notion.test/${file.file_upload.id}?signature=current`,expiry_time:'2099-01-01'}}:file)};
+  if(type==='files')value={files:value.files.map(file=>file.type==='file_upload'?{name:file.name,type:'file',file:{url:`https://files.notion.so/${file.file_upload.id}?signature=current`,expiry_time:'2099-01-01'}}:file)};
   if(normalizeCompletionDates&&kind==='tasks'&&name==='Concluída em'&&value.date?.start)value={date:{...value.date,start:new Date(Math.floor(Date.parse(value.date.start)/60000)*60000).toISOString()}};
   return [name,{...value,type}];
  }));
 }
 global.fetch=async(url,options={})=>{
+ if(String(url).startsWith('https://files.notion.so/')){
+  if(failRead){failRead=false;return new Response(null,{status:404});}
+  const key=new URL(url).pathname.slice(1);
+  return new Response(corruptCopy&&uploadedBytes.has(key)?'broken':uploadedBytes.get(key)||Buffer.from('binary:'+key));
+ }
  if(String(url).startsWith('https://covers.openlibrary.org/'))return new Response(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1cAAAAASUVORK5CYII=','base64'),{headers:{'content-type':'image/png'}});
  if(url==='https://redis.test'){
   const cmd=JSON.parse(options.body);let result=null;
@@ -101,7 +109,7 @@ global.fetch=async(url,options={})=>{
   return reply(row);
  }
  if(route==='/file_uploads'){return reply({id:randomUUID(),status:'pending'});}
- if(route.startsWith('/file_uploads/')&&route.endsWith('/send')){assert.ok(body.get('file'));return reply({status:'uploaded'});}
+ if(route.startsWith('/file_uploads/')&&route.endsWith('/send')){uploadedBytes.set(route.split('/')[2],Buffer.from(await body.get('file').arrayBuffer()));return reply({status:'uploaded'});}
  throw new Error(`Rota inesperada ${method} ${route}`);
 };
 (async()=>{
@@ -804,9 +812,19 @@ global.fetch=async(url,options={})=>{
    const collection=kind==='task'?'tasks':kind==='project'?'projects':kind==='diary'?'diary':'someday';
    const target=kind==='diary'?moved.state.diary.find(r=>r.date==='2026-09-19'):moved.state[collection].find(r=>r.id===moved.id);
    assert.equal(target.attachments.length,2);assert.ok(target.attachments.every(f=>!f.pageId&&!f.kind));
-   const result=await save(state,moved.state);await save(state,moved.state);assert.equal(rows.get(source.id).in_trash,true);
+   if(kind==='task'){
+    failRead=true;await assert.rejects(()=>save(state,moved.state),/baixar um anexo/);
+    assert.ok(!rows.get(source.id).in_trash);
+    corruptCopy=true;await assert.rejects(()=>save(state,moved.state),/confirmar a cópia/);
+    assert.ok(!rows.get(source.id).in_trash);corruptCopy=false;
+   }
+   const result=await save(state,moved.state);const count=uploadedBytes.size;await save(state,moved.state);assert.equal(uploadedBytes.size,count);assert.equal(rows.get(source.id).in_trash,true);
    const GET=require(path.join(temp,'app/api/notion/attachment/route')).GET;
-   for(const file of target.attachments){const confirmed=result.files[file.id];assert.equal(confirmed.kind,collection);assert.notEqual(confirmed.pageId,source.id);const address='https://lifeos.test/api/notion/attachment?kind='+collection+'&id='+confirmed.pageId+'&index='+confirmed.index+'&name='+encodeURIComponent(file.name);
+   for(const file of target.attachments){const confirmed=result.files[file.id];assert.equal(confirmed.kind,collection);
+    const original=source.attachments.find(a=>a.name===file.name);
+    assert.notEqual(confirmed.notion.file.url,original.notion.file.url);
+    assert.equal(await (await fetch(confirmed.notion.file.url)).text(),'binary:'+new URL(original.notion.file.url).pathname.slice(1));
+    assert.notEqual(confirmed.pageId,source.id);const address='https://lifeos.test/api/notion/attachment?kind='+collection+'&id='+confirmed.pageId+'&index='+confirmed.index+'&name='+encodeURIComponent(file.name);
     assert.equal((await GET(new Request(address,{headers:{cookie:auth.sessionCookie(A).split(';')[0]}}))).status,302);
     assert.equal((await GET(new Request(address,{headers:{cookie:auth.sessionCookie(B).split(';')[0]}}))).status,403);
    }
