@@ -15,6 +15,16 @@ try{
   const removed=d.setPlanningDocument(item,kind,{type:'doc',content:[doc.content[0]]});assert.deepEqual(removed.attachments,[manual]);assert.deepEqual(d.setPlanningManualAttachments(item,[]).attachments,[file]);
   const base={projects:[],tasks:[],inbox:[],diary:[],[kind]:[{...item,doc:{...doc,content:[...doc.content]}}]},next=structuredClone(base);next[kind][0].doc.content[0].content[0].marks=[{type:'italic'}];assert.deepEqual(diff.diffState(base,next)[kind].upserts[0].keys,['doc'],'Formatting alone is an incremental change');
   const html=renderToStaticMarkup(React.createElement(View,{item,kind,readOnly:true}));assert.match(html,/<h2><strong>Descrição rica/);assert.match(html,/sd-inline-emoji/);assert.match(html,new RegExp('kind='+kind));assert.doesNotMatch(html,/contenteditable|Retirar imagem|Incluir anexos|Abrindo editor/);assert.match(html,/consulta.pdf/);
+  const converted={id:'converted',name:'inbox-imagem & cópia.png',kind:'inbox',pageId:'22222222-2222-4222-8222-222222222222',url:''};
+  const record={...item,_notionId:file.pageId,attachments:[file,converted]};
+  const links=renderToStaticMarkup(React.createElement(View,{item:record,kind,readOnly:true}));
+  const expected='/api/notion/attachment?kind='+kind+'&amp;id='+file.pageId+'&amp;index=1&amp;name=inbox-imagem+%26+c%C3%B3pia.png';
+  assert.ok(links.includes('href="'+expected+'" target="_blank" rel="noopener noreferrer"'));
+  assert.ok(links.includes('href="'+expected+'" download="inbox-imagem &amp; cópia.png"'));
+  assert.ok(html.includes('href="https://files.test/pdf" target="_blank"'));
+  const missing=renderToStaticMarkup(React.createElement(View,{item:{...legacy,attachments:[{id:'missing',name:'sem-link.png',url:''}]},kind,readOnly:true}));
+  assert.doesNotMatch(missing,/href=""|download=/);
+  assert.match(missing,/Anexo indisponível/);
   React.useRef=value=>({current:value});React.useState=value=>[typeof value==='function'?value():value,()=>{}];React.useEffect=()=>{};
   let patches=[];const nodes=walk(View({item:legacy,kind,onChange:patch=>patches.push(patch)})),editor=nodes.find(node=>node.props.label===(kind==='tasks'?'Anotações da tarefa':'Descrição do projeto'));
   assert.equal(editor.props.emojiPicker,true);assert.equal(patches.length,0);editor.props.onImage(file);editor.props.onChange(doc);assert.equal(patches.at(-1).attachments.length,2);assert.equal(patches.at(-1).doc,doc,'Consecutive callbacks preserve the new image and manual files');assert.equal(patches.at(-1)[textKey],rich.ideaText(doc));

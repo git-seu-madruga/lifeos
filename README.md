@@ -139,6 +139,8 @@ O Inbox mantém texto simples, colagem de imagens e um clipe discreto para escol
 | Bem-estar (pressão) | Botão Transformar em medida de pressão: somente três inteiros separados por um único espaço, na ordem sistólica diastólica BPM (ex.: `130 68 55`). Cria diretamente uma nova medição de hoje em Brasília, sem formulário. Texto adicional, outros separadores, quebras de linha, anexos ou valores fora dos limites de validação mantêm a entrada intacta |
 | Recados | Primeira linha como título, demais como mensagem de hoje; Inbox só é removido após envio confirmado |
 
+Em Tarefas e Projetos, clique no nome do anexo para abri-lo em outra aba. Use **Baixar** para guardar uma cópia. A visualização depende do formato e do navegador.
+
 Anexos acompanham conversões para Tarefas, Projetos, Diário e Algum dia. As demais integrações ficam desabilitadas quando há arquivos. Não há conversão direta para Referência Geral. Em tarefas/projetos, arquivos convertidos continuam como anexos; não são automaticamente transformados em imagens inline.
 
 O destino é salvo antes de arquivar o Inbox. Suas referências de arquivo passam a apontar para a página do destino, sem depender da entrada excluída. Retentativas usam identificadores estáveis para evitar duplicações. Nomes iguais não identificam tarefas/projetos como o mesmo registro; Compras tem sua regra específica de mesclar por nome. Exclusão usa a lixeira do Notion e não representa uma garantia de apagamento físico imediato dos bytes.

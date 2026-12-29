@@ -1,23 +1,38 @@
 "use client";
 import { useEffect, useState } from 'react';
-function Reference({ item, onDelete, readOnly }) {
-  const [url, setUrl] = useState('');
+import { safeIdeaUrl } from '../lib/someday';
+
+function savedUrl(item, record, kind) {
+  // A converted Inbox file belongs to the saved destination, even if its old metadata is incomplete.
+  const parentId = record?._notionId || record?.id;
+  const savedParent = /^[\da-f-]{32,36}$/i.test(parentId || '');
+  const pageId = savedParent ? parentId : item.pageId;
+  const source = savedParent ? kind : item.kind || kind;
+  if (pageId && source) {
+    const position = record?.attachments?.indexOf(item);
+    const index = Number.isInteger(item.index) && item.index >= 0 ? item.index : Math.max(0, position ?? 0);
+    return '/api/notion/attachment?' + new URLSearchParams({kind:source, id:pageId, index, name:item.name});
+  }
+  return safeIdeaUrl(item.notion?.[item.notion.type]?.url) || safeIdeaUrl(item.url);
+}
+
+function Reference({ item, record, kind, onDelete, readOnly }) {
+  const [preview, setPreview] = useState(null);
   useEffect(() => {
-    if (item.file) {
-      const value = URL.createObjectURL(item.file);
-      setUrl(value);
-      return () => URL.revokeObjectURL(value);
-    }
-    setUrl(item.pageId ? `/api/notion/attachment?kind=${item.kind}&id=${item.pageId}&index=${item.index}&name=${encodeURIComponent(item.name)}` : item.url || '');
-  }, [item.file, item.pageId, item.kind, item.index, item.name, item.url]);
+    if (!item.file) return;
+    const url = URL.createObjectURL(item.file);
+    setPreview({file:item.file, url});
+    return () => URL.revokeObjectURL(url);
+  }, [item.file]);
+  const url = item.file ? (preview?.file === item.file ? preview.url : null) : savedUrl(item, record, kind);
   return <li className="attachment-row">
-    <a href={url} target="_blank" rel="noopener noreferrer">{item.name}</a>
-    <span className="muted small">{item.file ? `${Math.ceil(item.file.size / 1024)} KB · pendente` : "No Notion"}</span>
-    <a className="ghost" href={url} download={item.name}>Baixar</a>
+    {url ? <a href={url} target="_blank" rel="noopener noreferrer">{item.name}</a> : <span>{item.name}</span>}
+    <span className="muted small">{item.file ? `${Math.ceil(item.file.size / 1024)} KB · pendente` : url ? "No Notion" : "Anexo indisponível"}</span>
+    {url && <a className="ghost" href={url} download={item.name}>Baixar</a>}
     {!readOnly && <button className="danger" onClick={onDelete}>Excluir anexo</button>}
   </li>;
 }
-export default function ProjectAttachments({ items = [], onChange, entity = "projeto", readOnly = false, nameForFile = file=>file.name }) {
+export default function ProjectAttachments({ items = [], record, kind, onChange, entity = "projeto", readOnly = false, nameForFile = file=>file.name }) {
   const [error, setError] = useState('');
   function add(e) {
     const files = Array.from(e.target.files || []);
@@ -37,7 +52,7 @@ export default function ProjectAttachments({ items = [], onChange, entity = "pro
     </div>}
     <p className="muted small">Anexos salvos no Notion. Limite de envio pelo app: 4 MB por arquivo.</p>
     {error && <p className="date-error" role="alert">{error}</p>}
-    <ul className="linked">{items.map(item => <Reference key={item.id} item={item} readOnly={readOnly} onDelete={() => remove(item)} />)}</ul>
+    <ul className="linked">{items.map(item => <Reference key={item.id} item={item} record={record} kind={kind} readOnly={readOnly} onDelete={() => remove(item)} />)}</ul>
     {!items.length && <p className="muted">Nenhum anexo {entity === "diário" ? "nesta entrada" : entity === "tarefa" ? "nesta tarefa" : "neste projeto"}.</p>}
   </section>;
 }

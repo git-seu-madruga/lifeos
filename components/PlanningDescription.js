@@ -23,6 +23,6 @@ export default function PlanningDescription({item,kind,onChange,readOnly=false,o
    {error&&<p className="date-error" role="alert">{error}</p>}
    {busy&&<p className="muted small" role="status">Enviando imagem…</p>}
   </div>
-  <ProjectAttachments items={planningManualAttachments(item)} entity={kind==='tasks'?'tarefa':'projeto'} readOnly={readOnly||busy} nameForFile={file=>file.name.startsWith('planning-inline-')?'arquivo-'+file.name:file.name} onChange={files=>change(setPlanningManualAttachments(latest.current.item,files))}/>
+  <ProjectAttachments record={item} kind={kind} items={planningManualAttachments(item)} entity={kind==='tasks'?'tarefa':'projeto'} readOnly={readOnly||busy} nameForFile={file=>file.name.startsWith('planning-inline-')?'arquivo-'+file.name:file.name} onChange={files=>change(setPlanningManualAttachments(latest.current.item,files))}/>
  </div>;
 }
