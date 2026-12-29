@@ -21,6 +21,13 @@ try{
   const expected='/api/notion/attachment?kind='+kind+'&amp;id='+file.pageId+'&amp;index=1&amp;name=inbox-imagem+%26+c%C3%B3pia.png';
   assert.ok(links.includes('href="'+expected+'" target="_blank" rel="noopener noreferrer"'));
   assert.ok(links.includes('href="'+expected+'" download="inbox-imagem &amp; cópia.png"'));
+  assert.equal(links.includes('class="ghost inbox-image-thumb"'),kind==='tasks');
+  if(kind==='tasks'){
+   assert.ok(links.includes('src="'+expected+'"'),'Thumbnail must use the task attachment, never the old Inbox URL');
+   assert.match(links,/aria-label="Ampliar imagem"/);
+   assert.doesNotMatch(links,/Excluir anexo/);
+  }
+  assert.doesNotMatch(html,/inbox-image-thumb/,'PDFs and images embedded in the description have no extra thumbnail');
   assert.ok(html.includes('href="https://files.test/pdf" target="_blank"'));
   const missing=renderToStaticMarkup(React.createElement(View,{item:{...legacy,attachments:[{id:'missing',name:'sem-link.png',url:''}]},kind,readOnly:true}));
   assert.doesNotMatch(missing,/href=""|download=/);

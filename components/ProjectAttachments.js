@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useState } from 'react';
+import { InboxImageThumbnail } from './InboxImages';
+import { isInboxImage } from '../lib/inboxAttachments';
 import { safeIdeaUrl } from '../lib/someday';
 
 function savedUrl(item, record, kind) {
@@ -17,6 +19,7 @@ function savedUrl(item, record, kind) {
 }
 
 function Reference({ item, record, kind, onDelete, readOnly }) {
+  const [failedUrl, setFailedUrl] = useState(null);
   const [preview, setPreview] = useState(null);
   useEffect(() => {
     if (!item.file) return;
@@ -25,8 +28,14 @@ function Reference({ item, record, kind, onDelete, readOnly }) {
     return () => URL.revokeObjectURL(url);
   }, [item.file]);
   const url = item.file ? (preview?.file === item.file ? preview.url : null) : savedUrl(item, record, kind);
+  const showImage = kind === 'tasks' && url && url !== failedUrl &&
+    (isInboxImage(item) || /\.(avif|bmp|apng|jfif)$/i.test(item.name) || /^image\/(png|jpeg|gif|webp|avif|bmp|apng)$/i.test(item.file?.type));
+  const link = url ? <a href={url} target="_blank" rel="noopener noreferrer">{item.name}</a> : <span>{item.name}</span>;
   return <li className="attachment-row">
-    {url ? <a href={url} target="_blank" rel="noopener noreferrer">{item.name}</a> : <span>{item.name}</span>}
+    {showImage ? <div className="task-image-reference">
+      <InboxImageThumbnail item={item} previewUrl={url} onError={()=>setFailedUrl(url)} />
+      {link}
+    </div> : link}
     <span className="muted small">{item.file ? `${Math.ceil(item.file.size / 1024)} KB · pendente` : url ? "No Notion" : "Anexo indisponível"}</span>
     {url && <a className="ghost" href={url} download={item.name}>Baixar</a>}
     {!readOnly && <button className="danger" onClick={onDelete}>Excluir anexo</button>}

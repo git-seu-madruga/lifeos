@@ -141,7 +141,7 @@ O Inbox mantém texto simples, colagem de imagens e um clipe discreto para escol
 
 Na conversão para Tarefas, Projetos, Diário ou Algum dia, o LifeOS copia os arquivos hospedados no Notion e confere o conteúdo no destino antes de arquivar a entrada do Inbox. Se a verificação falhar, a entrada permanece no Inbox.
 
-Em Tarefas e Projetos, clique no nome do anexo para abri-lo em outra aba. Use **Baixar** para guardar uma cópia. A visualização depende do formato e do navegador.
+Em Tarefas, clique na miniatura de uma imagem anexada para ampliá-la como no Inbox. Em Tarefas e Projetos, clique no nome do anexo para abri-lo em outra aba. Use **Baixar** para guardar uma cópia. A visualização depende do formato e do navegador.
 
 Anexos acompanham conversões para Tarefas, Projetos, Diário e Algum dia. As demais integrações ficam desabilitadas quando há arquivos. Não há conversão direta para Referência Geral. Em tarefas/projetos, arquivos convertidos continuam como anexos; não são automaticamente transformados em imagens inline.
 

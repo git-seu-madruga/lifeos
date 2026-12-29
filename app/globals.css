@@ -355,6 +355,9 @@ input[type="date"] { min-width: 165px; }
 .attachments { margin: 24px 0; }
 .attachments input[type="file"] { max-width: 230px; font-size: 12px; }
 .attachment-row { flex-wrap: wrap; overflow-wrap: anywhere; }
+.task-image-reference { display: flex; align-items: center; gap: 12px; flex: 1 1 240px; min-width: 0; }
+.task-image-reference > a { min-width: 0; color: var(--blue); }
+.task-image-reference > .inbox-image { flex: none; }
 .attachment-row > a:first-child { flex: 1; min-width: 100px; color: var(--blue); }
 
 .login-shell { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
